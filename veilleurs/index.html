@@ -8,23 +8,25 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: #2b2430; color: #fff; font: 15px/1.45 system-ui, sans-serif; }
-  #stage, #scene { position: fixed; inset: 0; touch-action: none; }
+  #app { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; touch-action: none;
+    --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); }
+  /* Pivoté d'un quart de tour : les marges de sécurité tournent avec l'écran. */
+  #app.rotated { --st: env(safe-area-inset-right); --sb: env(safe-area-inset-left); --sl: env(safe-area-inset-top); --sr: env(safe-area-inset-bottom); }
+  #stage, #scene { position: absolute; inset: 0; touch-action: none; }
   svg, #bars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .bar { position: absolute; left: -22px; top: -7px; width: 44px; height: 7px; background: #000a; border-radius: 4px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: #ff6a4d; }
   .bar.hero i { background: #5fe070; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; color: #fff; background: #d9622b; padding: 12px 16px; touch-action: manipulation; }
   button:disabled { background: #5c5360; color: #c9c2cc; }
-  #top { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 10px); right: calc(env(safe-area-inset-right) + 10px); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  #top { position: absolute; top: calc(var(--st) + 8px); left: calc(var(--sl) + 10px); right: calc(var(--sr) + 10px); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
   #wave { background: #000a; padding: 6px 12px; border-radius: 10px; font-weight: 700; }
   #pause { pointer-events: auto; background: #000a; padding: 6px 14px; }
-  #skills { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 10px); left: 8px; right: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 150px)); justify-content: center; gap: 8px; pointer-events: none; }
+  #skills { position: absolute; bottom: calc(var(--sb) + 10px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: grid; grid-template-columns: repeat(4, minmax(0, 150px)); justify-content: center; gap: 8px; pointer-events: none; }
   #skills button { pointer-events: auto; font-size: 13px; padding: 12px 4px; }
-  @media (orientation: portrait) { #skills { grid-template-columns: repeat(2, minmax(0, 170px)); } }
-  #panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
+  #panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
   #panel[hidden] { display: none; }
   #panel div { max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
-  #fade { position: absolute; inset: 0; background: #05060a; opacity: 0; pointer-events: none; }
   #place { position: absolute; top: 26%; left: 0; right: 0; text-align: center; font: 700 24px/1.3 Georgia, serif; color: #f2c230; text-shadow: 0 2px 6px #000; pointer-events: none; padding: 0 16px; }
   #panel { background: #0d0f18b8 !important; }
   .num { position: absolute; font-size: 16px; transform: translate(-50%, 0); text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: rise .8s ease-out forwards; }
@@ -34,16 +36,17 @@
 </style>
 </head>
 <body>
+<div id="app">
   <div id="stage">
     <div id="scene"></div>
     <div id="bars"></div>
-    <div id="fade"></div>
     <div id="place"></div>
     <svg><line id="line" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" style="display:none"/></svg>
   </div>
   <div id="top"><span id="wave"></span><button id="pause" aria-label="Pause">II</button></div>
   <div id="skills"><button id="skill-gardien"></button><button id="skill-pretresse"></button><button id="skill-mage"></button><button id="skill-rodeuse"></button></div>
   <div id="panel"><div><h1 id="title"></h1><p id="text"></p><button id="go"></button></div></div>
+</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

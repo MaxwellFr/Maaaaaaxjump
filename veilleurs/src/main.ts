@@ -37,6 +37,20 @@ function pick(px: number, py: number, filter: (u: Unit) => boolean): Unit | unde
   return best;
 }
 
+// Le jeu est toujours à l'horizontale : sur un écran tenu debout, on le fait pivoter.
+let rotated = false;
+function layout() {
+  rotated = innerHeight > innerWidth;
+  const app = $('app');
+  app.classList.toggle('rotated', rotated);
+  app.style.width = `${rotated ? innerHeight : innerWidth}px`;
+  app.style.height = `${rotated ? innerWidth : innerHeight}px`;
+  app.style.transform = rotated ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+  view?.resize();
+}
+// Convertit la position du doigt dans le repère du jeu.
+const local = (e: PointerEvent) => (rotated ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+
 function command(heroId: number, px: number, py: number) {
   const target = pick(px, py, u => u.id !== heroId);
   if (target) return order(state, heroId, { type: 'target', id: target.id });
@@ -46,23 +60,24 @@ function command(heroId: number, px: number, py: number) {
 
 stage.addEventListener('pointerdown', e => {
   if (mode !== 'play' || drag) return;
-  const hero = pick(e.clientX, e.clientY, u => u.hero);
+  const { x, y } = local(e);
+  const hero = pick(x, y, u => u.hero);
   if (hero) {
     selected = hero.id;
-    drag = { id: hero.id, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+    drag = { id: hero.id, pointer: e.pointerId, x, y };
     stage.setPointerCapture(e.pointerId);
-  } else if (selected !== null) command(selected, e.clientX, e.clientY);
+  } else if (selected !== null) command(selected, x, y);
 });
 stage.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.pointer) return;
-  drag.x = e.clientX;
-  drag.y = e.clientY;
+  Object.assign(drag, local(e));
 });
 stage.addEventListener('pointerup', e => {
   if (!drag || e.pointerId !== drag.pointer) return;
+  const { x, y } = local(e);
   const hero = state.units.find(u => u.id === drag!.id);
   // Un simple tap sur le héros le sélectionne seulement.
-  if (hero && pick(e.clientX, e.clientY, () => true)?.id !== hero.id) command(hero.id, e.clientX, e.clientY);
+  if (hero && pick(x, y, () => true)?.id !== hero.id) command(hero.id, x, y);
   drag = null;
 });
 stage.addEventListener('pointercancel', () => (drag = null));
@@ -115,12 +130,9 @@ function hud() {
   }
   $('wave').textContent = `Vague ${state.wave + 1} / ${WAVES.length}`;
 
-  // Fondu entre deux salles et nom du lieu à l'arrivée.
-  const clamp = (v: number) => Math.max(0, Math.min(1, v));
-  const dark = state.phase === 'leaving' ? clamp((state.travel - (TRAVEL.leave - TRAVEL.fade)) / TRAVEL.fade)
-    : state.phase === 'arriving' && state.wave > 0 ? clamp(1 - state.travel / TRAVEL.fade) : 0;
-  $('fade').style.opacity = `${dark}`;
-  $('place').textContent = state.phase === 'arriving' ? STAGES[state.wave] : state.phase === 'cleared' ? 'Salle nettoyée !' : '';
+  // Annonce entre deux salles.
+  const resting = state.pan > 0 && state.travel < TRAVEL.rest;
+  $('place').textContent = state.phase !== 'travel' ? '' : resting ? 'Salle nettoyée !' : STAGES[state.wave];
 
   const hero = drag && state.units.find(u => u.id === drag!.id);
   line.style.display = hero ? '' : 'none';
@@ -170,6 +182,8 @@ function frame(now: number) {
 }
 
 async function boot(saved: unknown) {
+  layout();
+  addEventListener('resize', layout);
   const go = $<HTMLButtonElement>('go');
   show('menu', 'Les Veilleurs de Cendreval', '', 'Chargement…');
   go.disabled = true;
@@ -183,8 +197,7 @@ async function boot(saved: unknown) {
   go.disabled = false;
   const old = saved as State | undefined;
   if (old?.v === VERSION) { state = old; showPause(); } else showMenu();
-  view.resize();
-  addEventListener('resize', view.resize);
+  layout();
   requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => (mode === 'menu' ? {} : state));

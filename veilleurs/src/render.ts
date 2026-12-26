@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ARENA, SLAM, STATS } from './config.ts';
+import { ARENA, SLAM, SPAN, STAGES, STATS } from './config.ts';
 import type { Kind } from './config.ts';
+import { cameraShift } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import type { ModelName, Models } from './models.ts';
 
@@ -138,43 +139,114 @@ export function createView(host: HTMLElement, models: Models) {
   Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
   scene.add(moon);
 
-  // Décor : cour de donjon.
+  // Un seul donjon continu : quatre salles côte à côte, qui débordent largement de l'écran.
   const W = ARENA.x + 1, D = ARENA.z + 1;
-  function prop(name: ModelName, x: number, z: number, opts: { width?: number; y?: number; ry?: number; parent?: THREE.Object3D; shadow?: boolean } = {}) {
+  const LEFT = -36, RIGHT = SPAN * (STAGES.length - 1) + 36;
+  const moods = [
+    { sky: 0x141826, flame: 0xff8a33, floor: 0xffffff },
+    { sky: 0x0b1416, flame: 0x4dffb0, floor: 0x8fb5a8 },
+    { sky: 0x1d1608, flame: 0xffd24a, floor: 0xf2d9a0 },
+    { sky: 0x2a0d0a, flame: 0xff3b1f, floor: 0xd98a72 },
+  ];
+  const roomAt = (x: number) => Math.max(0, Math.min(moods.length - 1, Math.round(x / SPAN)));
+
+  function prop(name: ModelName, x: number, z: number, opts: { width?: number; y?: number; ry?: number } = {}) {
     const o = models[name].scene.clone();
     const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
     if (opts.width) o.scale.setScalar(opts.width / size.x);
     o.position.set(x, opts.y ?? 0, z);
     o.rotation.y = opts.ry ?? 0;
-    o.traverse(m => { m.receiveShadow = true; m.castShadow = opts.shadow ?? true; });
-    (opts.parent ?? scene).add(o);
+    o.traverse(m => { m.receiveShadow = true; m.castShadow = true; });
+    scene.add(o);
     return o;
   }
-  // Un fond de pierre comble les joints entre les dalles.
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(24, 18), lambert(0x4a4852));
-  base.rotation.x = -Math.PI / 2;
-  base.position.y = -0.08;
-  scene.add(base);
+
+  // Dalles et murs répétés : un seul dessin par modèle, pour ménager le téléphone.
+  function repeat(name: ModelName, width: number, places: { x: number; z: number; tint: THREE.Color }[], top?: number) {
+    const source = models[name].scene.clone();
+    const box = new THREE.Box3().setFromObject(source);
+    const scale = width / box.getSize(new THREE.Vector3()).x;
+    source.scale.setScalar(scale);
+    source.updateMatrixWorld(true);
+    // Pour une dalle, sa surface est à 0,15 au-dessus de sa base (les cailloux dépassent).
+    const lift = top === undefined ? 0 : top - (box.min.y + 0.15) * scale;
+    // Découpage en tronçons : ce qui est hors de l'écran n'est pas dessiné.
+    const chunks = new Map<number, typeof places>();
+    for (const p of places) {
+      const key = Math.floor(p.x / 12);
+      (chunks.get(key) ?? chunks.set(key, []).get(key)!).push(p);
+    }
+    source.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      for (const part of chunks.values()) {
+        const inst = new THREE.InstancedMesh(m.geometry, m.material, part.length);
+        const matrix = new THREE.Matrix4();
+        part.forEach((p, i) => {
+          inst.setMatrixAt(i, matrix.makeTranslation(p.x, lift, p.z).multiply(m.matrixWorld));
+          inst.setColorAt(i, p.tint);
+        });
+        inst.computeBoundingSphere();
+        inst.receiveShadow = true;
+        scene.add(inst);
+      }
+    });
+  }
+
   const TILE = 3;
-  const tiles: { material: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
-  for (let i = -4; i <= 3; i++) {
-    for (let j = -3; j <= 2; j++) {
-      const x = i * TILE + TILE / 2, z = j * TILE + TILE / 2;
-      const inside = Math.abs(x) < W && Math.abs(z) < D;
-      const tile = prop(!inside && (i * 7 + j * 5) % 3 === 0 ? 'floorRocks' : 'floor', x, z, { width: TILE, shadow: false });
-      // Le dessus des dalles doit être à la hauteur zéro.
-      tile.position.y = -new THREE.Box3().setFromObject(tile).max.y - (inside ? 0 : 0.03);
-      tile.traverse(o => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        const own = (m.material as THREE.MeshStandardMaterial).clone();
-        if (!inside) own.color.multiplyScalar(0.55);
-        m.material = own;
-        tiles.push({ material: own, base: own.color.clone() });
-      });
+  const floorPlaces: { x: number; z: number; tint: THREE.Color }[] = [];
+  const rockPlaces: typeof floorPlaces = [];
+  for (let x = LEFT; x < RIGHT; x += TILE) {
+    for (let j = -6; j < 6; j++) {
+      const cx = x + TILE / 2, cz = j * TILE + TILE / 2;
+      const inside = Math.abs(cz) < D;
+      const tint = new THREE.Color(moods[roomAt(cx)].floor).multiplyScalar(inside ? 1 : 0.8);
+      (!inside && Math.abs(Math.round(cx) * 7 + j * 13) % 5 === 0 ? rockPlaces : floorPlaces).push({ x: cx, z: cz, tint });
     }
   }
-  const flames: { light: THREE.PointLight; sprite: THREE.Sprite; phase: number }[] = [];
+  repeat('floor', TILE, floorPlaces, 0);
+  repeat('floorRocks', TILE, rockPlaces, -0.02);
+  // Un fond de pierre comble les joints entre les dalles.
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(RIGHT - LEFT, 36), lambert(0x4a4852));
+  base.rotation.x = -Math.PI / 2;
+  base.position.set((LEFT + RIGHT) / 2, -0.08, 0);
+  scene.add(base);
+
+  const walls: typeof floorPlaces = [], cracked: typeof floorPlaces = [];
+  for (let x = LEFT, i = 0; x < RIGHT; x += 3, i++) {
+    const room = roomAt(x + 1.5);
+    const broken = room === 1 || room === 3 ? i % 3 !== 0 : i % 5 === 2;
+    const tint = new THREE.Color(moods[room].floor).lerp(new THREE.Color(0xffffff), 0.4);
+    (broken ? cracked : walls).push({ x: x + 1.5, z: -D - 0.5, tint });
+  }
+  repeat('wall', 3, walls);
+  repeat('wallCracked', 3, cracked);
+
+  // Ornements de chaque salle : [modèle, décalage x, z, largeur, hauteur]
+  type Item = [ModelName, number, number, number, number?];
+  const banner = (name: ModelName, x: number): Item => [name, x, -D, 1.3, 0.5];
+  const ROOMS: Item[][] = [
+    [banner('bannerBlue', -7.5), banner('bannerRed', -4.5), banner('bannerBlue', -1.5), banner('bannerBlue', 4.5), banner('bannerRed', 7.5),
+      ['crates', -8.6, -4.6, 1.3], ['barrel', 8.6, -4.6, 1.1]],
+    [['rubble', -7, -4.4, 1.8], ['rubble', 2, -4.6, 1.4], ['rubble', 8.4, 5.6, 2.4]],
+    [banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5),
+      ['chest', -7.2, -4.4, 1.4], ['chest', 7.2, -4.4, 1.4], ['barrel', -8.8, 5.6, 1.1], ['chest', 8.6, 5.6, 1.5]],
+    [['chest', 6.6, -4.3, 1.4], ['rubble', -6.8, -4.4, 2], ['rubble', 9.5, -2.5, 2.6], ['rubble', -8.8, 5.8, 2.4]],
+  ];
+  ROOMS.forEach((items, i) => {
+    for (const [model, x, z, width, y] of items) prop(model, i * SPAN + x, z, { width, y });
+  });
+  // Passages entre les salles, et fermeture aux deux bouts du donjon.
+  for (let i = -1; i < STAGES.length; i++) {
+    const x = i * SPAN + SPAN / 2;
+    for (const z of [-D + 0.3, D - 0.2]) prop('pillar', x, z, { width: 1.2 });
+    prop('barrel', x - 0.9, D + 0.6, { width: 1.1 });
+    prop('crates', x + 1, -D + 0.6, { width: 1.3 });
+  }
+  for (const x of [-12.5, RIGHT - 36 + 12.5]) {
+    for (const z of [-3.4, -0.6, 2.4]) prop('rubble', x, z, { width: 2.8, ry: z });
+  }
+
   const glow = glowTexture();
   const sprite = (color: number, size: number) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -182,65 +254,33 @@ export function createView(host: HTMLElement, models: Models) {
     scene.add(s);
     return s;
   };
-  for (const [i, x] of [-6, 0, 6].entries()) {
-    prop('torch', x, -D, { width: 0.45, y: 1.1 });
-    const flame = sprite(0xff9a2e, 1.3);
-    flame.position.set(x, 2.3, -D + 0.45);
+  const flames: THREE.Sprite[] = [];
+  moods.forEach((mood, i) => {
+    for (const x of [-6, 0, 6]) {
+      prop('torch', i * SPAN + x, -D, { width: 0.45, y: 1.1 });
+      const flame = sprite(mood.flame, 1.3);
+      flame.position.set(i * SPAN + x, 2.3, -D + 0.45);
+      flames.push(flame);
+    }
+  });
+  // Trois lumières seulement : elles accompagnent la caméra.
+  const lights = [-6, 0, 6].map(x => {
     const light = new THREE.PointLight(0xff8a33, 14, 11, 1.8);
     light.position.set(x, 2.4, -D + 1);
     scene.add(light);
-    flames.push({ light, sprite: flame, phase: i * 2.1 });
-  }
-
-  // Un décor par salle : mur du fond, côtés et ambiance.
-  type Item = [ModelName, number, number, number];   // modèle, x (ou décalage), z, largeur
-  const PLACES: { sky: number; flame: number; floor: number; walls: ModelName[]; banners: Item[]; left: Item[]; right: Item[]; inner: Item[] }[] = [
-    { sky: 0x141826, flame: 0xff8a33, floor: 0xffffff, walls: ['wall', 'wall', 'wallCracked', 'wall', 'wall', 'wallCracked', 'wall', 'wall'],
-      banners: [['bannerBlue', -7.5, 0, 1.3], ['bannerRed', -4.5, 0, 1.3], ['bannerBlue', -1.5, 0, 1.3], ['bannerBlue', 4.5, 0, 1.3], ['bannerRed', 7.5, 0, 1.3]],
-      left: [['barrel', 0.7, -1.6, 1.1], ['crates', 0.8, 1.2, 1.3]], right: [['barrel', 0.7, -1.6, 1.1], ['chest', 0.8, 1.2, 1.3]], inner: [] },
-    { sky: 0x0b1416, flame: 0x4dffb0, floor: 0x8fb5a8, walls: ['wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wallCracked'],
-      banners: [], left: [['rubble', 1.2, -2.5, 2], ['rubble', 1.4, 2, 2.4]], right: [['rubble', 1.2, 1, 2.2], ['rubble', 1.6, -2.8, 1.8]],
-      inner: [['rubble', -7, -4.2, 1.6], ['rubble', 2, -4.4, 1.3]] },
-    { sky: 0x1d1608, flame: 0xffd24a, floor: 0xf2d9a0, walls: ['wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall'],
-      banners: [['bannerRed', -4.5, 0, 1.3], ['bannerRed', -1.5, 0, 1.3], ['bannerRed', 1.5, 0, 1.3], ['bannerRed', 4.5, 0, 1.3]],
-      left: [['chest', 0.8, -2, 1.5], ['barrel', 0.7, 0.3, 1.1], ['chest', 0.9, 2.3, 1.3]], right: [['crates', 0.8, -2, 1.3], ['chest', 0.8, 0.5, 1.6], ['barrel', 0.7, 2.6, 1.1]],
-      inner: [['chest', -7.2, -4.1, 1.3], ['chest', 7.2, -4.1, 1.3]] },
-    { sky: 0x2a0d0a, flame: 0xff3b1f, floor: 0xd98a72, walls: ['wallCracked', 'wall', 'wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wall', 'wallCracked'],
-      banners: [], left: [['rubble', 1.2, -1, 2.6], ['chest', 1, 2.5, 1.3]], right: [['rubble', 1.4, -2, 3], ['rubble', 1.1, 2.4, 2.4]],
-      inner: [['chest', 6.6, -4, 1.4], ['rubble', -6.8, -4.2, 1.8]] },
-  ];
-  const stages = PLACES.map(place => {
-    const root = new THREE.Group();
-    scene.add(root);
-    place.walls.forEach((model, i) => prop(model, (i - 4) * 3 + 1.5, -D - 0.5, { width: 3, parent: root }));
-    for (const [model, x, , width] of place.banners) prop(model, x, -D, { width, y: 0.5, parent: root });
-    for (const [model, x, z, width] of place.inner) prop(model, x, z, { width, parent: root });
-    const sides = [place.left, place.right].map((items, i) => {
-      const s = i === 0 ? -1 : 1;
-      const g = new THREE.Group();
-      root.add(g);
-      for (const z of [-D + 0.3, D - 0.3]) prop('pillar', s * (W + 0.6), z, { width: 1.1, parent: g });
-      for (const [model, x, z, width] of items) prop(model, s * (W + x), z, { width, parent: g, ry: -s * Math.PI / 2 });
-      return g;
-    });
-    return { root, sides, place };
+    return { light, x };
   });
-  let stage = -1;
-  let portrait = false;
+  scene.add(moon.target);
 
-  function setStage(i: number) {
-    if (i === stage) return;
-    stage = i;
-    reset();
-    const { place } = stages[i];
-    stages.forEach((st, j) => (st.root.visible = j === i));
-    (scene.background as THREE.Color).set(place.sky);
-    scene.fog!.color.set(place.sky);
-    for (const f of flames) {
-      f.light.color.set(place.flame);
-      (f.sprite.material as THREE.SpriteMaterial).color.set(place.flame);
-    }
-    for (const tile of tiles) tile.material.color.copy(tile.base).multiply(new THREE.Color(place.floor));
+  let offset = 0;   // abscisse de la salle actuelle
+  let focus = 0;    // abscisse regardée par la caméra
+  const from = new THREE.Color(), to = new THREE.Color();
+  function blend(target: THREE.Color, key: 'sky' | 'flame') {
+    const room = Math.max(0, Math.min(moods.length - 1, focus / SPAN));
+    const i = Math.floor(room);
+    from.set(moods[i][key]);
+    to.set(moods[Math.min(moods.length - 1, i + 1)][key]);
+    target.copy(from).lerp(to, room - i);
   }
 
   const actors = new Map<number, Actor>();
@@ -258,7 +298,7 @@ export function createView(host: HTMLElement, models: Models) {
     group.add(ring);
     scene.add(group);
     const actor: Actor = { group, ring, playing: '', busy: 0, acted: 0, skill: 0, dead: 0, hero: u.hero };
-    group.position.set(u.x, 0, u.z);
+    group.position.set(u.x + offset, 0, u.z);
     if (u.kind === 'dragon') {
       actor.dragon = dragonModel();
       actor.dragon.body.scale.setScalar(1.05);
@@ -332,25 +372,24 @@ export function createView(host: HTMLElement, models: Models) {
   const meteors: { s: THREE.Sprite; x: number; z: number; t: number }[] = [];
   let shake = 0;
   const home = new THREE.Vector3();
+  const sun = moon.position.clone();
 
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    // En portrait, la caméra pivote : la longueur de l'arène devient verticale.
-    portrait = h > w;
-    for (const st of stages) st.sides[0].visible = !portrait;
-    const yaw = portrait ? -Math.PI / 2 : 0;
-    const elev = portrait ? 1.05 : 0.85;
-    const halfV = (portrait ? ARENA.x : ARENA.z) + 1.8;
-    const halfH = (portrait ? ARENA.z : ARENA.x) + 1;
+    const elev = 0.85;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
-    const distance = Math.max((halfV * Math.sin(elev)) / tan, halfH / (tan * camera.aspect)) + 2;
-    camera.position.set(Math.sin(yaw) * Math.cos(elev) * distance, Math.sin(elev) * distance, Math.cos(yaw) * Math.cos(elev) * distance);
-    camera.lookAt(0, 0, 0);
+    const distance = Math.max(((ARENA.z + 1.8) * Math.sin(elev)) / tan, (ARENA.x + 1) / (tan * camera.aspect)) + 2;
+    home.set(0, Math.sin(elev) * distance, Math.cos(elev) * distance);
+    look(focus);
+  }
+
+  function look(x: number) {
+    camera.position.set(x + home.x, home.y, home.z);
+    camera.lookAt(x, 0, 0);
     camera.updateMatrixWorld();
-    home.copy(camera.position);
   }
 
   function animate(a: Actor, u: Unit | undefined, moved: boolean, dt: number, time: number) {
@@ -379,15 +418,21 @@ export function createView(host: HTMLElement, models: Models) {
   }
 
   function sync(s: State, selected: number | null, dt: number, time: number) {
-    setStage(s.wave);
+    offset = s.wave * SPAN;
+    focus = offset + cameraShift(s);
+    look(focus);
+    blend(scene.background as THREE.Color, 'sky');
+    scene.fog!.color.copy(scene.background as THREE.Color);
+    moon.position.set(focus + sun.x, sun.y, sun.z);
+    moon.target.position.set(focus, 0, 0);
     const seen = new Set<number>();
     for (const u of s.units) {
       seen.add(u.id);
       let a = actors.get(u.id);
       if (!a) actors.set(u.id, (a = makeActor(u)));
       if (a.dead && u.hp > 0) { a.dead = 0; a.playing = ''; a.mixer?.stopAllAction(); play(a, 'Idle'); }
-      const moved = Math.hypot(u.x - a.group.position.x, u.z - a.group.position.z) > 0.004;
-      a.group.position.set(u.x, 0, u.z);
+      const moved = Math.hypot(u.x + offset - a.group.position.x, u.z - a.group.position.z) > 0.004;
+      a.group.position.set(u.x + offset, 0, u.z);
       if (u.hp <= 0) {
         if (!a.dead) { play(a, 'Death_A', { once: true }); a.dead = 1; }
       } else animate(a, u, moved, dt, time);
@@ -415,13 +460,14 @@ export function createView(host: HTMLElement, models: Models) {
 
     slam.visible = slamRing.visible = !!s.slam;
     if (s.slam) {
-      slam.position.x = slamRing.position.x = s.slam.x;
+      slam.position.x = slamRing.position.x = s.slam.x + offset;
       slam.position.z = slamRing.position.z = s.slam.z;
       (slam.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.2 * Math.sin(time * 18);
       slam.scale.setScalar(Math.max(0.05, 1 - s.slam.t / SLAM.warning));
     }
 
-    for (const fx of s.fx) {
+    for (const raw of s.fx) {
+      const fx = { ...raw, x: raw.x + offset, tx: (raw.tx ?? 0) + offset };
       if (fx.type === 'bolt') {
         const b = sprite(fx.color!, 0.8);
         bolts.push({ s: b, color: fx.color!, from: new THREE.Vector3(fx.x, 1.2, fx.z), to: new THREE.Vector3(fx.tx, 0.9, fx.tz), t: 0 });
@@ -458,34 +504,37 @@ export function createView(host: HTMLElement, models: Models) {
       if (p.life <= 0) { scene.remove(p.s); p.s.material.dispose(); particles.splice(i, 1); }
     }
 
-    for (const f of flames) {
-      const flicker = Math.sin(time * 13 + f.phase) * 0.12 + Math.sin(time * 7.3 + f.phase) * 0.1;
-      f.sprite.scale.setScalar(1.3 + flicker);
-      f.light.intensity = 14 + flicker * 18;
-    }
+    flames.forEach((f, i) => f.scale.setScalar(1.3 + Math.sin(time * 13 + i * 2.1) * 0.12 + Math.sin(time * 7.3 + i) * 0.1));
+    lights.forEach(({ light, x }, i) => {
+      light.position.x = focus + x;
+      blend(light.color, 'flame');
+      light.intensity = 14 + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
+    });
     shake = Math.max(0, shake - dt);
-    camera.position.copy(home);
     if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
     renderer.render(scene, camera);
   }
 
   const v = new THREE.Vector3();
   function toScreen(x: number, y: number, z: number) {
-    v.set(x, y, z).project(camera);
+    v.set(x + offset, y, z).project(camera);
     return { x: ((v.x + 1) / 2) * host.clientWidth, y: ((1 - v.y) / 2) * host.clientHeight };
   }
   const ray = new THREE.Raycaster();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function toGround(px: number, py: number) {
     ray.setFromCamera(new THREE.Vector2((px / host.clientWidth) * 2 - 1, 1 - (py / host.clientHeight) * 2), camera);
-    return ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    const hit = ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    if (hit) hit.x -= offset; // coordonnées de la salle actuelle
+    return hit;
   }
   const height = (u: Unit) => (u.kind === 'dragon' ? 3.4 : LOOKS[u.kind].height);
 
   function reset() {
     for (const a of actors.values()) scene.remove(a.group);
     actors.clear();
+    offset = focus = 0;
   }
 
-  return { resize, sync, reset: () => { reset(); stage = -1; }, toScreen, toGround, height };
+  return { resize, sync, reset, toScreen, toGround, height };
 }

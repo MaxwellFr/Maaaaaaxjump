@@ -1,4 +1,4 @@
-import { ARENA, POWER, SKILLS, SLAM, STATS, TRAVEL, WAVES } from './config.ts';
+import { ARENA, POWER, SKILLS, SLAM, SPAN, STATS, TRAVEL, WAVES } from './config.ts';
 import type { HeroKind, Kind } from './config.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
@@ -19,14 +19,13 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 4;
+export const VERSION = 5;
 
-// fight : combat ; cleared : salle nettoyée ; leaving / arriving : voyage entre deux salles.
-export type Phase = 'fight' | 'cleared' | 'leaving' | 'arriving';
+// fight : combat ; travel : le groupe marche vers la salle suivante.
+export type Phase = 'fight' | 'travel';
 
 // Place de chaque héros à l'entrée d'une salle.
-const PARTY: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]];
-const OUTSIDE = 3; // distance parcourue hors de l'arène // change quand l’état sauvegardé devient incompatible
+const PARTY: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]]; // change quand l’état sauvegardé devient incompatible
 
 export interface State {
   v: number;
@@ -35,6 +34,8 @@ export interface State {
   nextId: number;
   phase: Phase;
   travel: number;     // secondes écoulées dans la phase
+  pan: number;        // distance entre la salle quittée et la nouvelle (0 à l'entrée du donjon)
+  from: Record<number, { x: number; z: number }>; // positions de départ du trajet
   taunt: number;
   slamTimer: number;
   slam: { x: number; z: number; t: number } | null;
@@ -58,24 +59,58 @@ function spawnWave(s: State) {
   });
 }
 
-// Le groupe se présente à l'entrée de la salle.
-function enter(s: State) {
-  s.phase = 'arriving';
-  s.travel = 0;
+const restTime = (s: State) => (s.pan ? TRAVEL.rest : 0);
+const walkTime = (s: State) => (s.pan ? TRAVEL.walk : TRAVEL.entrance);
+
+// Avancement du trajet entre 0 et 1, avec départ et arrivée en douceur.
+export function progress(s: State): number {
+  if (s.phase !== 'travel') return 1;
+  const p = Math.max(0, Math.min(1, (s.travel - restTime(s)) / walkTime(s)));
+  return p * p * (3 - 2 * p);
+}
+
+// Position de la caméra, relative à la salle actuelle.
+export const cameraShift = (s: State) => -s.pan * (1 - progress(s));
+
+function place(s: State, p: number) {
   for (const [kind, x, z] of PARTY) {
     const h = s.units.find(u => u.kind === kind)!;
-    h.x = x - ARENA.x - OUTSIDE + 3;
-    h.z = z;
-    h.order = null;
-    h.facing = Math.PI / 2;
+    const a = s.from[h.id];
+    h.x = a.x + (x - a.x) * p;
+    h.z = a.z + (z - a.z) * p;
+    h.facing = p < 1 ? Math.atan2(x - a.x, z - a.z) : Math.PI / 2;
   }
 }
 
+// La salle est nettoyée : la suivante est déjà peuplée, le groupe s'y rend.
+function advance(s: State) {
+  const heroes = s.units.filter(u => u.hero);
+  s.wave++;
+  s.pan = SPAN;
+  s.phase = 'travel';
+  s.travel = 0;
+  s.taunt = 0;
+  s.slam = null;
+  s.from = {};
+  for (const h of heroes) {
+    // En chemin, le groupe reprend son souffle (et se relève).
+    h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
+    h.order = null;
+    h.acted = 0;
+    h.x -= SPAN; // les coordonnées sont désormais relatives à la nouvelle salle
+    s.from[h.id] = { x: h.x, z: h.z };
+  }
+  s.units = heroes;
+  spawnWave(s);
+}
+
 export function createState(): State {
-  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, phase: 'arriving', travel: 0, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
   for (const [kind, x, z] of PARTY) spawn(s, kind, x, z, true);
   spawnWave(s);
-  enter(s);
+  // Le groupe entre dans la première salle par la gauche.
+  for (const h of s.units.filter(u => u.hero)) s.from[h.id] = { x: h.x - 7, z: h.z };
+  place(s, 0);
   return s;
 }
 
@@ -222,34 +257,10 @@ function separate(units: Unit[]) {
   for (const u of units) { u.x = clamp(u.x, ARENA.x); u.z = clamp(u.z, ARENA.z); }
 }
 
-// Marche vers la sortie, puis de l'entrée jusqu'à sa place.
 function travelStep(s: State, dt: number) {
   s.travel += dt;
-  for (const u of s.units) u.acted = Math.max(0, u.acted - dt);
-  const heroes = s.units.filter(u => u.hero);
-  if (s.phase === 'cleared') {
-    if (s.travel < TRAVEL.rest) return;
-    s.phase = 'leaving';
-    s.travel = 0;
-    for (const h of heroes) h.order = null;
-  } else if (s.phase === 'leaving') {
-    for (const h of heroes) if (alive(h)) moveTo(h, ARENA.x + OUTSIDE, h.z, dt, 1.6);
-    if (s.travel < TRAVEL.leave) return;
-    s.wave++;
-    // En chemin, le groupe reprend son souffle (et se relève).
-    for (const h of heroes) h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
-    s.units = heroes;
-    spawnWave(s);
-    enter(s);
-  } else {
-    let arrived = true;
-    for (const [kind, x, z] of PARTY) {
-      const h = heroes.find(u => u.kind === kind)!;
-      moveTo(h, x, z, dt, 1.4);
-      if (dist(h, { x, z }) > 0.05) arrived = false;
-    }
-    if (arrived) { s.phase = 'fight'; s.travel = 0; }
-  }
+  place(s, progress(s));
+  if (s.travel >= restTime(s) + walkTime(s)) { s.phase = 'fight'; s.travel = 0; }
 }
 
 export function step(s: State, dt: number) {
@@ -270,8 +281,5 @@ export function step(s: State, dt: number) {
   if (!s.units.some(u => u.hero && alive(u))) { s.status = 'lost'; return; }
   if (s.units.some(u => !u.hero)) return;
   if (s.wave === WAVES.length - 1) { s.status = 'won'; return; }
-  s.phase = 'cleared';
-  s.travel = 0;
-  s.taunt = 0;
-  s.slam = null;
+  advance(s);
 }

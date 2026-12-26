@@ -33,7 +33,9 @@ export const WAVES: EnemyKind[][] = [
 
 // Un lieu par vague.
 export const STAGES = ['La cour des bannières', 'La crypte oubliée', 'La salle du trésor', 'L’antre de Vharn'];
-export const TRAVEL = { rest: 1.2, leave: 2.2, fade: 0.6 };
+// Les salles se suivent de gauche à droite, tous les SPAN unités.
+export const SPAN = 22;
+export const TRAVEL = { rest: 1.2, walk: 3.8, entrance: 1.6 };
 
 export const SKILLS: Record<HeroKind, { label: string; cooldown: number }> = {
   gardien:   { label: 'Provocation', cooldown: 10 },

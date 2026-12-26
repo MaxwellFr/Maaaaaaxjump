@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, order, step, useSkill } from '../src/sim.ts';
-import { STATS } from '../src/config.ts';
+import { cameraShift, createState, order, step, useSkill } from '../src/sim.ts';
+import { SPAN, STATS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
 
 const run = (s: State, seconds: number, each?: (s: State) => void) => {
@@ -66,19 +66,22 @@ test('les ennemis attendent que le groupe soit arrivé', () => {
   const s = createState();
   const before = s.units.filter(u => !u.hero).map(u => [u.x, u.z]);
   run(s, 0.5);
-  assert.equal(s.phase, 'arriving');
+  assert.equal(s.phase, 'travel');
   assert.deepEqual(s.units.filter(u => !u.hero).map(u => [u.x, u.z]), before);
 });
 
-test('salle nettoyée : le groupe change de salle et les ennemis y sont déjà', () => {
+test('salle nettoyée : la suivante est déjà peuplée et le trajet est continu', () => {
   const s = ready();
+  const worldX = () => hero(s, 'gardien').x + s.wave * SPAN;
   s.units = s.units.filter(u => u.hero);
-  run(s, 1 / 60);
-  assert.equal(s.phase, 'cleared');
-  run(s, 4);
+  const before = worldX();
+  step(s, 1 / 60);
   assert.equal(s.wave, 1);
-  assert.equal(s.phase, 'arriving');
+  assert.equal(s.phase, 'travel');
   assert.ok(s.units.some(u => !u.hero));
-  run(s, 3);
+  assert.ok(Math.abs(worldX() - before) < 0.1, 'pas de téléportation');
+  assert.equal(cameraShift(s), -SPAN, 'la caméra part de la salle quittée');
+  run(s, 6);
   assert.equal(s.phase, 'fight');
+  assert.equal(cameraShift(s), -0);
 });
