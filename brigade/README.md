@@ -1,0 +1,14 @@
+# La Brigade (prototype)
+
+Combats tactiques en 3D low-poly : glisse le doigt d'un cuisinier vers un légume pour
+attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
+
+    npm i
+    npm run dev     # jouer en local
+    npm test        # tests des règles
+    npm run build   # dist/index.html, fichier unique
+
+- `src/config.ts` : héros, ennemis, vagues (à modifier pour équilibrer)
+- `src/sim.ts` : règles du jeu, sans affichage
+- `src/render.ts` : scène 3D
+- `src/main.ts` : commandes tactiles et interface
