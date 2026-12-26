@@ -75,3 +75,9 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - La classe décide des armes et des armures ; plusieurs personnages par classe, chacun avec ses talents et compétences.
 - La race (Humain, Orc, Vulpes, Sylvain, Teds) apporte un passif et décide des bijoux (colliers et bagues).
 - Personnages équilibrés nus (`tools/balance.mjs` et son test) : on progresse par le farming et les combinaisons.
+
+## Le héros commandant
+
+- L'armée compte quatre combattants ; un héros, qui n'est pas sur le terrain, la commande.
+- Il apporte un passif à toute l'armée, une doctrine au choix (niveau 3) et un ultime à déclencher quand sa jauge est pleine.
+- Cinq héros, un par race, à rallier avec le niveau et l'or.

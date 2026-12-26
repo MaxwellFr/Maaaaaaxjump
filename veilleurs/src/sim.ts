@@ -22,9 +22,11 @@ export interface Unit {
   saved: boolean; raised: boolean;     // « second souffle » déjà utilisé dans cette salle
 }
 
-export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt' | 'burst'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
+export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt' | 'burst' | 'ult'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 12;
+export const VERSION = 13;
+// Jauge de l'ultime : elle monte avec le temps de combat et les ennemis vaincus.
+export const CHARGE = { perSecond: 1.8, perKill: 4, full: 100 };
 
 // Effets passifs d'un héros, apportés par ses talents, passives et objets.
 export interface Perks {
@@ -42,6 +44,7 @@ export interface Run {
   waves: Kind[][];
   rooms: string[];
   rogue: boolean;     // propose des bonus entre les salles
+  ultimate: { id: string; power: number } | null;   // celui du héros qui commande
   party: HeroKind[];
   stats: Record<Kind, Stats>;
   power: Record<HeroKind, { skill: number; cooldown: number }>;
@@ -59,7 +62,7 @@ export function baseRun(dungeon = 0, party: HeroKind[] = DEFAULT_PARTY, level = 
   const kinds = Object.keys(ACTIVES) as HeroKind[];
   const each = <T>(make: (k: HeroKind) => T) => Object.fromEntries(kinds.map(k => [k, make(k)])) as Record<HeroKind, T>;
   return {
-    dungeon, level, rogue: false, party: [...party], stats,
+    dungeon, level, rogue: false, ultimate: null, party: [...party], stats,
     waves: waves.map(i => d.waves[i]),
     rooms: waves.map((i, n) => d.rooms[level === BOSS_LEVEL ? i : n]),
     power: each(k => ({ skill: ACTIVES[k][0].power, cooldown: ACTIVES[k][0].cooldown })),
@@ -99,6 +102,7 @@ export interface State extends Run {
   taunt: number;
   shield: number;     // groupe protégé
   rally: number;      // groupe enragé
+  charge: number;     // jauge de l'ultime
   bloom: number;      // groupe en train de régénérer
   slamTimer: number;
   slam: { x: number; z: number; t: number } | null;
@@ -173,7 +177,7 @@ function advance(s: State) {
 }
 
 export function createState(run: Run = baseRun(), seed = 1): State {
-  const s: State = { ...run, seed, offer: [], boons: [], time: 0, downs: 0, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, bloom: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+  const s: State = { ...run, seed, offer: [], boons: [], time: 0, downs: 0, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, bloom: 0, charge: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
   for (const [kind, x, z] of places(s)) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
@@ -273,6 +277,33 @@ export function useSkill(s: State, kind: HeroKind): boolean {
   return true;
 }
 
+// L'ultime du héros : il ne dépend d'aucun combattant.
+export function useUltimate(s: State): boolean {
+  const ult = s.ultimate;
+  if (!ult || s.charge < CHARGE.full || s.status !== 'playing' || s.phase !== 'fight' || s.offer.length) return false;
+  const party = s.units.filter(u => u.hero && alive(u)), foes = s.units.filter(u => !u.hero && alive(u));
+  if (!foes.length) return false;
+  s.charge = 0;
+  const k = ult.power;
+  const glow = (u: Unit, color: number) => s.fx.push({ type: 'burst', x: u.x, z: u.z, color });
+  s.fx.push({ type: 'ult', x: 0, z: 0 });
+  if (ult.id === 'jugement_royal') {
+    for (const h of party) heal(s, h, s.stats[h.kind].hp * 0.5 * k);
+    s.shield = 5;
+  }
+  if (ult.id === 'waaagh') { s.rally = 8 * k; for (const h of party) { h.timer = 0; glow(h, 0x8dff4a); } }
+  if (ult.id === 'mirage') for (const h of party) { h.skill = 0; h.timer = 0; glow(h, 0xffa04a); }
+  if (ult.id === 'foret') {
+    for (const f of foes) { stun(f, 4 * k); glow(f, 0x4affb0); }
+    s.bloom = 6 * k;
+  }
+  if (ult.id === 'rugissement') {
+    for (const f of foes) { hurt(s, f, 70 * k); stun(f, 2); glow(f, 0xffc070); }
+    s.shield = 5;
+  }
+  return true;
+}
+
 // Les boss résistent à l'immobilisation.
 function stun(u: Unit, seconds: number) {
   u.stun = Math.max(u.stun, isBoss(u.kind) ? seconds / 2 : seconds);
@@ -305,7 +336,8 @@ function hurt(s: State, u: Unit, amount: number, source?: Unit) {
         s.fx.push({ type: 'burst', x: u.x, z: u.z, color: 0xffe08a });
       } else s.downs++;
     }
-    else if (source && !u.hero) source.skill = Math.max(0, source.skill - (perks(s, source)?.haste ?? 0));
+    if (!u.hero) s.charge = Math.min(CHARGE.full, s.charge + CHARGE.perKill);
+    if (!u.hero && source) source.skill = Math.max(0, source.skill - (perks(s, source)?.haste ?? 0));
   }
   if (p?.thorns && source && !source.hero) hurt(s, source, taken * p.thorns, u);
 }
@@ -450,6 +482,7 @@ export function step(s: State, dt: number) {
   if (s.status !== 'playing' || s.offer.length) return;
   if (s.phase !== 'fight') return travelStep(s, dt);
   s.time += dt;
+  s.charge = Math.min(CHARGE.full, s.charge + CHARGE.perSecond * dt);
   s.taunt = Math.max(0, s.taunt - dt);
   s.shield = Math.max(0, s.shield - dt);
   s.rally = Math.max(0, s.rally - dt);

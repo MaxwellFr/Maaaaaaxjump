@@ -6,7 +6,7 @@ import { autoplay } from '../src/auto.ts';
 import { CLASS } from '../src/config.ts';
 
 const BASE = ['gardien', 'pretresse', 'mage', 'rodeuse'];
-export function measure(hero, xp = 520) {
+export function measure(hero, xp = 520, chief = 'aldara') {
   const slot = { gardien: 0, pretresse: 1, mage: 2, rodeuse: 3, barbare: 2, voleuse: 3 }[CLASS[hero]];
   const party = BASE.map((h, i) => (i === slot ? hero : h));
   let wins = 0, hp = 0, time = 0, runs = 0;
@@ -15,6 +15,8 @@ export function measure(hero, xp = 520) {
     const save = P.newSave();
     save.xp = chapter ? 1500 : xp;
     save.party = party;
+    save.commander = chief;
+    save.commanders = [chief];
     const run = P.runFor(save, chapter);
     const force = 0.8 + k * 0.08;
     for (const e of ['squelette', 'brute', 'dragon', 'liche']) {
@@ -34,6 +36,7 @@ export function measure(hero, xp = 520) {
   return { wins: wins / runs, time: wins ? time / wins : 0, hp: wins ? hp / wins : 0, score: (wins + hp * 0.5) / runs };
 }
 if (process.argv[1].endsWith('balance.mjs')) {
+  for (const id of P.COMMANDER_IDS) console.log('héros', id.padEnd(9), `score ${measure('gardien', 520, id).score.toFixed(2)}`);
   for (const h of P.HEROES) {
     const r = measure(h);
     console.log(h.padEnd(10), CLASS[h].padEnd(10), `victoires ${(r.wins * 100).toFixed(0)}%`, `durée ${r.time.toFixed(0)}s`, `vie restante ${(r.hp * 100).toFixed(0)}%`, `score ${r.score.toFixed(2)}`);

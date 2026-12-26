@@ -285,6 +285,30 @@
   #boss b { display: block; font-size: 30px; color: #ffd9a0; text-shadow: 0 3px #000; } #boss small { font-size: 13px; color: #ffb38a; }
   @keyframes rise { from { translate: 0 30px; opacity: 0; } }
   #app:has(#boss:not([hidden])) .skills { opacity: 0.25; }
+  /* Ultime du héros : au centre, entre les deux pouces. */
+  #ult { position: absolute; left: 50%; bottom: calc(var(--sb) + 6px); translate: -50% 0; width: 74px; height: 74px; padding: 0; border-radius: 50%; background: var(--hero); overflow: hidden; z-index: 2; }
+  #ult img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #ult i { position: absolute; inset: 0; background: conic-gradient(#000c var(--left, 360deg), #0000 0); }
+  #ult:disabled { opacity: 1; }
+  #ult.ready { border-color: #ffe27a; animation: ready 0.9s ease-in-out infinite alternate; }
+  @keyframes ready { from { box-shadow: 0 0 6px 2px #ffd23f88; } to { box-shadow: 0 0 22px 8px #ffd23f; scale: 1.07; } }
+  [data-scene=village] #ult, [data-scene=village] #cry { display: none; }
+  #app:has(#boss:not([hidden])) #ult { opacity: 0.25; }
+  #cry { position: absolute; left: 50%; top: 22%; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 4px 22px 4px 4px; border-radius: 40px; background: #140c24e0; border: 2px solid #ffd23f; pointer-events: none; z-index: 3; animation: rise 0.25s ease-out; white-space: nowrap; }
+  #cry[hidden] { display: none; }
+  #cry img { width: 58px; height: 58px; border-radius: 50%; background: var(--hero); }
+  #cry b { display: block; font-size: 22px; color: #ffe08a; } #cry small { font-size: 12px; }
+  .chiefs { display: flex; gap: 6px; justify-content: center; flex: none; }
+  #screen .chief { position: relative; display: flex; flex-direction: column; align-items: center; width: 72px; padding: 3px 0; background: linear-gradient(#4a6fa8, #2c4672); }
+  #screen .chief.on { border-color: #ffd23f; background: linear-gradient(#fff0cb, #e5c48a); color: #4a2a12; text-shadow: none; }
+  .chief .face { width: 44px; height: 44px; } .chief small { font-size: 11px; } .chief u { position: absolute; top: -4px; right: -3px; background: #2e9a22; border-radius: 50%; width: 17px; height: 17px; font-size: 11px; text-decoration: none; }
+  .chief.locked .face { filter: saturate(0.3) brightness(0.7); }
+  .split.command .detail { flex: 1; width: auto; }
+  .ultimate { display: flex; gap: 8px; align-items: center; } .ultimate span { display: block; font-size: 12px; }
+  .command .head .face { width: 48px; height: 48px; }
+  #screen .command .row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 5px; }
+  #screen .command .row.on { outline: 3px solid #2e9a22; }
+  #screen .nav { width: 52px; }
 </style>
 </head>
 <body>
@@ -300,6 +324,8 @@
   <div id="screen" hidden></div>
   <div id="boons" hidden><h2>Choisis un bonus</h2><div id="cards"></div></div>
   <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="auto" aria-label="Mode automatique">Auto</button><button id="pause" aria-label="Pause">II</button></div></div>
+  <button id="ult"></button>
+  <div id="cry" hidden></div>
   <div class="skills" id="left"></div>
   <div class="skills" id="right"></div>
   <div id="panel"><div><h1 id="title"></h1><p id="text"></p><ul id="legend" hidden></ul><div id="buttons"><button id="quit" hidden>Abandonner</button><button id="quality" hidden></button><button id="go"></button></div></div></div>

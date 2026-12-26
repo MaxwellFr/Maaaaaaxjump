@@ -489,6 +489,12 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
     }
 
     for (const raw of s.fx) {
+      if (raw.type === 'ult') {
+        for (const u of s.units) if (u.hero && u.hp > 0) impact.cast(u.x + offset, u.z, 0xffe08a);
+        impact.shockwave(focus, 0, 0xffe08a, 11, 0.8);
+        shake = Math.max(shake, 0.4);
+        continue;
+      }
       const fx = { ...raw, x: raw.x + offset, tx: (raw.tx ?? 0) + offset };
       if (fx.type === 'bolt') {
         const b = sprite(fx.color!, 0.8);

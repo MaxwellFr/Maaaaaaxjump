@@ -4,6 +4,8 @@ import type { HeroKind } from './config.ts';
 import { ICONS, RARITY, RARITY_NAMES, svg, tile } from './icons.ts';
 import * as P from './progress.ts';
 import type { Preview } from './preview.ts';
+import { CHOICE_LEVEL, COMMANDERS, commander } from './commanders.ts';
+import type { CommanderId } from './commanders.ts';
 
 export interface Actions {
   close(): void;
@@ -184,7 +186,7 @@ export function showHeroes(save: P.Save, actions: Actions) {
           <p class="dim">Il te faut ${P.RECRUITS[hero]!.gold} or et le niveau ${P.RECRUITS[hero]!.level}.</p>
           ${action(recruitLabel(save, hero), `data-recruit="${hero}"`, !P.canRecruit(save, hero))}</div></div>`;
 
-  open('Héros', panel, actions, (key, value) => {
+  open('Armée', panel, actions, (key, value) => {
     if (key === 'hero') { hero = value as HeroKind; picked = null; talent = ''; skill = ''; }
     if (key === 'tab') tab = value as Tab;
     if (key === 'slot') { slot = value as P.Slot; picked = null; }
@@ -227,6 +229,38 @@ export function showTavern(save: P.Save, actions: Actions) {
       if (key === 'toggle') P.toggleParty(save, value as HeroKind);
       actions.changed();
       showTavern(save, actions);
+    });
+}
+
+let chief: CommanderId | null = null;
+
+// Le héros qui commande l'armée : ses passifs et son ultime.
+export function showCommanders(save: P.Save, actions: Actions) {
+  const shown = commander(chief ?? save.commander);
+  const owned = save.commanders.includes(shown.id), leading = save.commander === shown.id, level = P.heroLevel(save);
+  const portrait = (id: CommanderId, color: string) => `<img class="face" style="--hero:${color}" src="${preview.portrait(id)}" alt="${commander(id).name}">`;
+  const list = COMMANDERS.map(c => {
+    const has = save.commanders.includes(c.id);
+    return `<button class="chief ${c.id === shown.id ? 'on' : ''} ${has ? '' : 'locked'}" data-chief="${c.id}">${portrait(c.id, c.color)}<small>${has ? c.name.split(' ')[0] === 'Reine' ? 'Aldara' : c.name.split(' ')[0] : '🔒'}</small>${save.commander === c.id ? '<u>✔</u>' : ''}</button>`;
+  }).join('');
+  const doctrine = shown.choices.map(x => `<button class="row ${save.doctrine[shown.id] === x.id ? 'on' : ''}" data-doctrine="${x.id}" ${owned && level >= CHOICE_LEVEL ? '' : 'disabled'}><b>${x.name}</b><span>${x.text}</span></button>`).join('');
+  const button = leading ? '<p class="ok">Commande l’armée ✔</p>'
+    : owned ? `<button class="act green" data-lead="${shown.id}">Mener l’armée</button>`
+    : `<button class="act" data-rally="${shown.id}" ${P.canRally(save, shown.id) ? '' : 'disabled'}>${P.playerLevel(save) < shown.level ? `Niveau ${shown.level} requis` : `Rallier · ${shown.gold} or`}</button>`;
+  open('Héros', `<div class="chiefs">${list}</div>
+    <div class="split command">
+      <div class="detail"><div class="head">${portrait(shown.id, shown.color)}<div><b>${shown.name}</b><small>${shown.title} · ${RACE_NAMES[shown.race]}</small></div></div>
+        <div class="ultimate">${tile(shown.ult.id, shown.color, '', '', 'big round')}<div><b>Ultime · ${shown.ult.name}</b><span>${shown.ult.text}</span></div></div>
+        ${button}<p class="dim">${save.gold} or</p></div>
+      <div class="detail"><h4>Passif d’armée</h4><p><b>${shown.passive.name}</b> · ${shown.passive.text}</p>
+        <h4>Doctrine au choix ${level < CHOICE_LEVEL ? `(niveau ${CHOICE_LEVEL})` : ''}</h4>${doctrine}</div></div>`,
+    actions, (key, value) => {
+      if (key === 'chief') chief = value as CommanderId;
+      if (key === 'rally') P.rally(save, value as CommanderId);
+      if (key === 'lead') P.lead(save, value as CommanderId);
+      if (key === 'doctrine') P.chooseDoctrine(save, shown.id, value);
+      actions.changed();
+      showCommanders(save, actions);
     });
 }
 

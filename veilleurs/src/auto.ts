@@ -1,6 +1,6 @@
 // Mode Auto : le groupe se bat seul. Le joueur peut toujours reprendre la main.
-import { effectOf } from './config.ts';
-import { order, useSkill } from './sim.ts';
+import { effectOf, isBoss } from './config.ts';
+import { order, useSkill, useUltimate } from './sim.ts';
 import type { State } from './sim.ts';
 
 export function autoplay(s: State) {
@@ -11,6 +11,8 @@ export function autoplay(s: State) {
   const ratio = (u: (typeof party)[number]) => u.hp / s.stats[u.kind].hp;
   const weakest = [...party].sort((a, b) => ratio(a) - ratio(b))[0];
   const hurt = party.filter(h => ratio(h) < 0.6).length;
+  // L'ultime part dès qu'il sert : armée entamée, mêlée nombreuse ou boss.
+  if (hurt > 1 || foes.length > 2 || foes.some(f => isBoss(f.kind))) useUltimate(s);
   for (const h of party) {
     const m = s.slam;
     if (m && Math.hypot(h.x - m.x, h.z - m.z) < 3) order(s, h.id, { type: 'move', x: m.x > 0 ? m.x - 3.5 : m.x + 3.5, z: h.z });

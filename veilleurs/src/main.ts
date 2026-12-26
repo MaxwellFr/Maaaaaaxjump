@@ -12,6 +12,8 @@ import type { MapActions } from './map.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
 import { createGfx } from './gfx.ts';
+import { commander } from './commanders.ts';
+import { CHARGE, useUltimate } from './sim.ts';
 import type { Gfx } from './gfx.ts';
 import { DUNGEONS, isBoss, STATS } from './config.ts';
 import { createVillage } from './village.ts';
@@ -112,6 +114,7 @@ const mapActions: MapActions = {
   go(where) {
     if (where === 'village') return goVillage();
     setMode('screen');
+    if (where === 'chef') ui.showCommanders(save, actions);
     if (where === 'heros') ui.showHeroes(save, actions);
     if (where === 'forge') ui.showForge(save, actions);
     if (where === 'taverne') ui.showTavern(save, actions);
@@ -195,7 +198,7 @@ function showPause() {
   quality();
 }
 
-const LABELS: Record<Building, string> = { donjons: 'Carte', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
+const LABELS: Record<Building, string> = { donjons: 'Carte', heros: 'Armée', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
 function openBuilding(b: Building) {
   if (mode !== 'village') return;
   if (b === 'autel') return;
@@ -281,6 +284,7 @@ $('go').addEventListener('click', () => { if (mode === 'pause') setMode('play');
 $('pause').addEventListener('click', () => { if (mode === 'play') { $('boons').hidden = true; offered = ''; showPause(); } });
 const quality = () => ($('quality').textContent = `Qualité : ${gfx.high ? 'haute' : 'légère'}`);
 $('quality').addEventListener('click', () => { gfx.set(!gfx.high); quality(); layout(); });
+$('ult').addEventListener('click', () => { if (mode === 'play') useUltimate(state); });
 $('quit').addEventListener('click', () => { if (mode === 'pause') finish(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
 
@@ -313,6 +317,10 @@ if (document.fullscreenEnabled) {
 }
 // Les boutons et la légende suivent la composition du groupe.
 function skillBar() {
+  const chief = commander(save.commander);
+  $('ult').style.setProperty('--hero', chief.color);
+  $('ult').setAttribute('aria-label', chief.ult.name);
+  $('ult').innerHTML = `<img src="${preview.portrait(chief.id)}" alt=""><i></i>`;
   $('left').textContent = '';
   $('right').textContent = '';
   $('legend').textContent = '';
@@ -329,9 +337,21 @@ function skillBar() {
     itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${svg(active.id)}</i><em><b>${active.name}</b> : ${active.help}</em>`;
     $('legend').appendChild(itemEl);
   });
+  const itemUlt = document.createElement('li');
+  itemUlt.innerHTML = `<i style="--hero:${chief.color}">${svg(chief.ult.id)}</i><em><b>${chief.ult.name}</b> : ${chief.ult.text}</em>`;
+  $('legend').appendChild(itemUlt);
+}
+
+// Le bouton d'ultime : le portrait du héros, qui se remplit avec la jauge.
+function ultHud() {
+  const b = $('ult') as HTMLButtonElement;
+  b.style.setProperty('--left', `${360 - (state.charge / CHARGE.full) * 360}deg`);
+  b.classList.toggle('ready', state.charge >= CHARGE.full);
+  b.disabled = state.charge < CHARGE.full;
 }
 
 function hud() {
+  ultHud();
   const seen = new Set<number>();
   for (const u of state.units) {
     if (u.hp <= 0) continue;
@@ -400,6 +420,14 @@ function bossBanner() {
   if (boss) el.innerHTML = `<b>${STATS[boss.kind].name}</b><small>${DUNGEONS[state.dungeon].name}</small>`;
 }
 
+function ultBanner() {
+  const chief = commander(save.commander), el = $('cry');
+  el.style.setProperty('--hero', chief.color);
+  el.innerHTML = `<img src="${preview.portrait(chief.id)}" alt=""><div><b>${chief.ult.name}</b><small>${chief.name}</small></div>`;
+  el.hidden = false;
+  setTimeout(() => (el.hidden = true), 1600);
+}
+
 // Pas de temps fixe : même vitesse sur un écran 60 Hz ou 120 Hz.
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0, pilot = 0;
@@ -420,6 +448,7 @@ function frame(now: number) {
     view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
     numbers();
     bossBanner();
+    if (state.fx.some(f => f.type === 'ult')) ultBanner();
     state.fx = [];
     hud();
     if (mode === 'play' && state.status !== 'playing') finish();

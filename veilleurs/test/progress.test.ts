@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/progress.ts';
-import { baseRun, chooseBoon, createState, order, step, useSkill } from '../src/sim.ts';
+import { baseRun, chooseBoon, createState, order, step, useSkill, useUltimate } from '../src/sim.ts';
 import { autoplay } from '../src/auto.ts';
 import { ACTIVES, BOSS_LEVEL, LEVELS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
@@ -362,4 +362,26 @@ test('races : bijoux réservés à la race, passif toujours actif', () => {
   assert.equal(P.modsFor(save, 'gardien').power, 0.15);
   const old = P.parseSave(JSON.stringify({ v: 1, items: [{ uid: 1, id: 'anneau2', by: 'mage' }, { uid: 2, id: 'bague', by: null }] }));
   assert.deepEqual(old.items.map(i => i.id), ['anneau2_humain', 'anneau1_humain']);
+});
+
+test('héros commandant : rallié, passifs pour toute l’armée, ultime quand la jauge est pleine', () => {
+  const save = P.newSave();
+  assert.equal(P.runFor(save, 0).ultimate!.id, 'jugement_royal');
+  P.lead(save, 'grom');
+  assert.equal(save.commander, 'aldara', 'pas encore rallié');
+  Object.assign(save, { gold: 2000, xp: 1500 });
+  const before = P.runFor(save, 0).stats.gardien.damage;
+  assert.ok(P.rally(save, 'grom'));
+  P.lead(save, 'grom');
+  P.chooseDoctrine(save, 'grom', 'brutalite');
+  const run = P.runFor(save, 0);
+  assert.ok(run.stats.gardien.damage > before);
+  assert.equal(run.perks.mage.crit >= 0.1, true);
+  const s = createState(run);
+  while (s.phase !== 'fight') step(s, 0.1);
+  assert.equal(useUltimate(s), false, 'jauge vide');
+  s.charge = 100;
+  assert.ok(useUltimate(s));
+  assert.equal(s.charge, 0);
+  assert.ok(s.rally > 0);
 });

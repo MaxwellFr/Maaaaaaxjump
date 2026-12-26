@@ -6,7 +6,7 @@ import * as P from './progress.ts';
 
 export interface MapActions {
   start(chapter: number, level: number): void;
-  go(where: 'heros' | 'forge' | 'taverne' | 'village' | 'quetes'): void;
+  go(where: 'heros' | 'chef' | 'forge' | 'taverne' | 'village' | 'quetes'): void;
   legends(chapter: number): void;
   changed(): void;
 }
@@ -60,7 +60,8 @@ export function showMap(save: P.Save, actions: MapActions, now = Date.now()) {
       <h2>${chapter + 1}. ${d.name}</h2>
       <button data-chapter="${chapter + 1}" ${chapter + 1 < DUNGEONS.length && P.unlocked(save, chapter + 1) ? '' : 'disabled'} aria-label="Chapitre suivant">›</button></header>
     <footer>
-      ${nav('heros', 'casque', 'Héros', false, false)}
+      ${nav('chef', 'couronne', 'Héros', false, P.COMMANDER_IDS.some(id => P.canRally(save, id)))}
+      ${nav('heros', 'casque', 'Armée', false, false)}
       ${nav('forge', 'anvil', 'Forge', level < P.UNLOCK.forge, false)}
       ${nav('taverne', 'taverne', 'Taverne', false, P.HEROES.some(h => P.canRecruit(save, h)))}
       ${nav('village', 'village', 'Village', false, false)}

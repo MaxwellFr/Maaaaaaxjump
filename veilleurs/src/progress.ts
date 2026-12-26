@@ -3,6 +3,8 @@ import { ACTIVES, ALT_LEVEL, BOSS_LEVEL, CLASS, RACE, RACE_NAMES, DEFAULT_PARTY,
 import type { ClassId, HeroKind, RaceId } from './config.ts';
 import { baseRun, noPerks } from './sim.ts';
 import type { Perks, Run } from './sim.ts';
+import { CHOICE_LEVEL, COMMANDERS, commander } from './commanders.ts';
+import type { ArmyMods, CommanderId } from './commanders.ts';
 
 export const HEROES: HeroKind[] = [...DEFAULT_PARTY, 'barbare', 'voleuse', 'paladin', 'druide', 'necro', 'chasseur', 'berserk', 'duelliste'];
 
@@ -314,6 +316,9 @@ export interface Save {
   passives: Record<HeroKind, string[]>;         // passives équipées
   active: Record<HeroKind, string>;             // compétence principale choisie
   ranks: Record<string, number>;                // niveau de chaque compétence (1 par défaut)
+  commander: CommanderId;                       // le héros qui mène l'armée
+  commanders: CommanderId[];                    // héros ralliés
+  doctrine: Partial<Record<CommanderId, string>>; // passive choisie pour chacun
   stars: Record<string, number>;                // « chapitre-niveau » → 1 à 3 étoiles
   auto: boolean;
   idleAt: number;                               // début de l'or accumulé au repos (0 : pas encore)
@@ -329,7 +334,7 @@ const perHero = <T>(make: (h: HeroKind) => T) => Object.fromEntries(HEROES.map(h
 
 export const newSave = (): Save => ({
   v: 1, gold: 0, xp: 0, items: [], forge: 1, cleared: [],
-  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, stars: {}, auto: false, idleAt: 0, quests: { day: '', done: {}, claimed: [] },
+  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, commander: 'aldara', commanders: ['aldara'], doctrine: {}, stars: {}, auto: false, idleAt: 0, quests: { day: '', done: {}, claimed: [] },
   recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
 });
 
@@ -356,8 +361,10 @@ export function parseSave(text: string | null): Save {
     // Un donjon déjà terminé avant les niveaux compte une étoile partout.
     const stars = { ...old.stars };
     for (const d of old.cleared ?? []) LEVELS.forEach((_, l) => (stars[`${d}-${l}`] ??= 1));
+    const commanders = [...new Set<CommanderId>(['aldara', ...(old.commanders ?? [])])].filter(id => COMMANDERS.some(c => c.id === id));
     return {
-      ...fresh, ...old, v: 1, stars,
+      ...fresh, ...old, v: 1, stars, commanders,
+      commander: commanders.includes(old.commander!) ? old.commander! : 'aldara',
       quests: { ...fresh.quests, ...old.quests }, recruited, party: party.length ? party : fresh.party,
       talents: perHero(h => validTalents(h, old.talents?.[h])),
       passives: perHero(h => (old.passives?.[h] ?? []).filter(id => PASSIVES[h].some(p => p.id === id)).slice(0, PASSIVE_LEVELS.length)),
@@ -508,6 +515,32 @@ export function recruit(s: Save, hero: HeroKind): boolean {
   s.recruited.push(hero);
   return true;
 }
+// Les héros qui commandent : on les rallie, on en choisit un, et sa doctrine.
+export const COMMANDER_IDS = COMMANDERS.map(c => c.id);
+export const canRally = (s: Save, id: CommanderId) => {
+  const c = commander(id);
+  return !s.commanders.includes(id) && s.gold >= c.gold && playerLevel(s) >= c.level;
+};
+export function rally(s: Save, id: CommanderId): boolean {
+  if (!canRally(s, id)) return false;
+  s.gold -= commander(id).gold;
+  s.commanders.push(id);
+  return true;
+}
+export function lead(s: Save, id: CommanderId) {
+  if (s.commanders.includes(id)) s.commander = id;
+}
+export function chooseDoctrine(s: Save, id: CommanderId, passive: string) {
+  if (heroLevel(s) >= CHOICE_LEVEL && commander(id).choices.some(c => c.id === passive)) s.doctrine[id] = passive;
+}
+export function armyMods(s: Save): ArmyMods {
+  const c = commander(s.commander);
+  const total: ArmyMods = { ...c.passive.mods };
+  const chosen = c.choices.find(x => x.id === s.doctrine[c.id]);
+  for (const [key, value] of Object.entries(chosen?.mods ?? {})) total[key as keyof ArmyMods] = (total[key as keyof ArmyMods] ?? 0) + value;
+  return total;
+}
+
 // Ajoute ou retire un héros du groupe (entre 1 et 4 membres).
 export function toggleParty(s: Save, hero: HeroKind) {
   if (s.party.includes(hero)) {
@@ -533,6 +566,7 @@ export function runFor(s: Save, dungeon: number, level = BOSS_LEVEL): Run {
   const bonus = (heroLevel(s) - 1) * 0.08;
   for (const hero of HEROES) {
     const m = modsFor(s, hero), st = run.stats[hero], active = activeOf(s, hero);
+    for (const [key, value] of Object.entries(armyMods(s))) m[key as keyof ArmyMods] += value;
     st.hp = Math.round(st.hp * (1 + bonus + m.hp));
     st.damage = Math.round(st.damage * (1 + bonus + m.damage));
     if (st.heal) st.heal = Math.round(st.heal * (1 + bonus + m.heal));
@@ -546,6 +580,7 @@ export function runFor(s: Save, dungeon: number, level = BOSS_LEVEL): Run {
     for (const key of Object.keys(run.perks[hero]) as (keyof Perks)[]) run.perks[hero][key] = m[key];
     run.perks[hero].armor = Math.min(0.6, m.armor);
   }
+  run.ultimate = { id: commander(s.commander).ult.id, power: 1 + (heroLevel(s) - 1) * 0.06 };
   return run;
 }
 

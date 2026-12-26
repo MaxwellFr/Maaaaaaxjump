@@ -1,6 +1,6 @@
 // Les héros dans les menus : un aperçu animé et des portraits.
 import * as THREE from 'three';
-import type { HeroKind } from './config.ts';
+import type { Figure as HeroKind } from './looks.ts';
 import { LOOKS, buildBody } from './looks.ts';
 import type { Models } from './models.ts';
 

@@ -28,6 +28,7 @@ const NAMES = {
   echo2: 'echo-ripples', replique: 'earth-spit', cataclysme: 'volcano', ivresse: 'beer-stein', gorgee: 'drink-me', masse: 'muscle-up',
   tierce: 'fencer', riposte2: 'sword-clash', botte: 'sword-wound', allonge: 'spinning-sword', feinte: 'domino-mask', bravoure: 'winged-emblem',
   souplesse: 'body-balance', saignee: 'bleeding-wound', dernier: 'broken-heart', grace2: 'rose', garde2: 'sword-break', estoc: 'sword-spade',
+  jugement_royal: 'flying-flag', waaagh: 'shouting', mirage: 'magic-swirl', foret: 'oak', rugissement: 'bear-head',
   // passives
   garde: 'shield', pointes: 'spiked-armor', vigueur: 'heart-plus', halo: 'sparkles', partage: 'echo-ripples', sagesse: 'hourglass',
   etincelle: 'magic-swirl', givre: 'snowflake-1', barriere: 'magic-shield', chasse: 'eye-target', leste: 'sprint', adresse: 'bullseye',

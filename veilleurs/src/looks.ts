@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RACE } from './config.ts';
 import type { HeroKind, Kind, RaceId } from './config.ts';
+import { commander } from './commanders.ts';
+import type { CommanderId } from './commanders.ts';
+
+export type Figure = Exclude<Kind, 'dragon'> | CommanderId;
 import type { ModelName, Models } from './models.ts';
 
 export interface Look {
@@ -18,7 +22,12 @@ export interface Look {
   glow?: number;      // halo magique du boss
 }
 
-export const LOOKS: Record<Exclude<Kind, 'dragon'>, Look> = {
+export const LOOKS: Record<Figure, Look> = {
+  aldara:   { model: 'chevalier', scale: 0.88, attack: '1H_Melee_Attack_Slice_Diagonal', hide: /Helmet|Shield|Badge/, tint: 0xbcd4ff, height: 2.5 },
+  grom:     { model: 'barbare', scale: 1, attack: '2H_Melee_Attack_Chop', hide: /Hat/, tint: 0xd97a5a, height: 2.8 },
+  kitsa:    { model: 'mage', scale: 0.84, attack: 'Spellcast_Shoot', hide: /Hat|Wand|Spellbook/, tint: 0xffc59a, height: 2.4 },
+  elderion: { model: 'mage', scale: 0.92, attack: 'Spellcast_Shoot', hide: /Hat|Wand|Spellbook/, tint: 0x8fe0b0, height: 2.7 },
+  baruk:    { model: 'barbare', scale: 1.05, attack: '2H_Melee_Attack_Chop', hide: /Hat|Axe/, tint: 0xe0b070, height: 2.9 },
   gardien:   { model: 'chevalier', scale: 0.9, attack: '1H_Melee_Attack_Slice_Diagonal', skill: 'Spellcast_Raise', height: 2.5 },
   pretresse: { model: 'mage', scale: 0.82, attack: 'Spellcast_Shoot', skill: 'Spellcast_Raise', hide: /Hat|Wand|Spellbook/, ivory: true, height: 2.3 },
   mage:      { model: 'mage', scale: 0.82, attack: 'Spellcast_Shoot', skill: 'Spellcast_Raise', hide: /Staff/, height: 2.7 },
@@ -111,7 +120,7 @@ function addRace(body: THREE.Object3D, race: RaceId) {
   if (race === 'ted' && hips) part(hips, new THREE.SphereGeometry(0.15, 8, 6), fur, 0, 0.1, -0.42);
 }
 
-export function buildBody(kind: Exclude<Kind, 'dragon'>, models: Models): THREE.Object3D {
+export function buildBody(kind: Figure, models: Models): THREE.Object3D {
   const look = LOOKS[kind];
   const body = clone(models[look.model].scene);
   body.name = 'body';
@@ -134,7 +143,7 @@ export function buildBody(kind: Exclude<Kind, 'dragon'>, models: Models): THREE.
     }
   });
   // Three.js retire les points des noms d'os : « handslot.r » devient « handslotr ».
-  const race = RACE[kind as HeroKind] as RaceId | undefined;
+  const race: RaceId | undefined = kind in RACE ? RACE[kind as HeroKind] : ['aldara', 'grom', 'kitsa', 'elderion', 'baruk'].includes(kind) ? commander(kind).race : undefined;
   if (race) {
     addRace(body, race);
     // La peau et le pelage teintent la tête, et les casques laissent passer les oreilles.
