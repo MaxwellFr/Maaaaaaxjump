@@ -251,7 +251,7 @@ export function showForge(save: P.Save, actions: Actions) {
     });
 }
 
-export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions) {
+export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions, chain?: { label: string; now(): void }) {
   const lines = [
     won ? `<p class="stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">${svg('etoile')}</i>`).join('')}</p><p class="dim">Victoire · aucun héros tombé · rapidité</p>` : '',
     `<p>Salles nettoyées : ${rooms} / ${total}</p>`,
@@ -259,6 +259,7 @@ export function showReward(won: boolean, total: number, rooms: number, stars: nu
     r.item ? `<div class="loot">${tile(P.item(r.item).glyph, colorOf(r.item))}<b class="gold">${P.item(r.item).name}</b></div>` : '',
     r.heroLevel ? `<p class="gold">Tes héros passent niveau ${r.heroLevel} : des points de talent à placer !</p>` : '',
     r.playerLevel === P.UNLOCK.forge ? '<p class="gold">La forge est ouverte !</p>' : '',
+    chain ? `<p>${chain.label} dans <b id="countdown"></b> s</p><button class="act" data-now="1">Y aller tout de suite</button>` : '',
   ].join('');
-  open(won ? 'Victoire !' : 'Repli', `<div class="centre">${lines}</div>`, actions, () => {}, 'Continuer');
+  open(won ? 'Victoire !' : 'Repli', `<div class="centre">${lines}</div>`, actions, () => chain?.now(), chain ? 'Arrêter' : 'Continuer');
 }

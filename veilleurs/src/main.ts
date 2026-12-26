@@ -71,6 +71,7 @@ function setMode(next: typeof mode) {
 }
 
 function leaveRun() {
+  chain = null;
   bars.forEach(b => b.remove());
   bars.clear();
   $('place').textContent = '';
@@ -102,6 +103,7 @@ const mapActions: MapActions = {
   },
   start(chapter, level) {
     ui.hide();
+    chain = null;
     view.reset();
     state = createState({ ...P.runFor(save, chapter, level), rogue: true }, 1 + Math.floor(Math.random() * 1e6));
     selected = null;
@@ -139,6 +141,10 @@ $('auto').addEventListener('click', () => {
   autoButton();
 });
 
+// Niveau suivant en attente ; le décompte s'arrête quand le jeu est caché.
+const CHAIN_DELAY = 4;
+let chain: { left: number; go(): void } | null = null;
+
 // Fin d'expédition (victoire, défaite ou abandon) : les récompenses sont données une seule fois.
 function finish() {
   const won = state.status === 'won';
@@ -149,7 +155,12 @@ function finish() {
   persist();
   setMode('screen');
   $('boons').hidden = true;
-  ui.showReward(won, state.waves.length, rooms, stars, prize, actions);
+  // En mode Auto, une victoire enchaîne sur le niveau suivant.
+  const next = won && save.auto ? P.following(save, state.dungeon, state.level) : null;
+  const go = () => next && mapActions.start(next.chapter, next.level);
+  chain = next ? { left: CHAIN_DELAY, go } : null;
+  ui.showReward(won, state.waves.length, rooms, stars, prize, actions,
+    next ? { label: `Chapitre ${next.chapter + 1} · Niveau ${next.level + 1}`, now: go } : undefined);
 }
 
 function showPause() {
@@ -381,6 +392,12 @@ function frame(now: number) {
     village.render();
     villageHud();
     preview.animate(dt);
+    if (chain && mode === 'screen') {
+      chain.left -= dt;
+      const count = document.getElementById('countdown');
+      if (count) count.textContent = `${Math.max(1, Math.ceil(chain.left))}`;
+      if (chain.left <= 0) chain.go();
+    }
   }
   requestAnimationFrame(frame);
 }

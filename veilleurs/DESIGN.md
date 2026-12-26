@@ -49,5 +49,5 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 
 - La carte est l'accueil : un chapitre par donjon, cinq niveaux (boss au dernier), un trésor, trois étoiles par niveau.
 - Pendant l'expédition : un bonus au choix entre deux salles, perdu à la fin.
-- Mode Auto : le groupe se bat seul, le joueur peut reprendre la main.
+- Mode Auto : le groupe se bat seul, le joueur peut reprendre la main. Une victoire enchaîne sur le niveau suivant ; une défaite arrête la série.
 - Au repos : de l'or s'accumule, huit heures au maximum.

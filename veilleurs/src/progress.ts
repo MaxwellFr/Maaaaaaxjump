@@ -268,6 +268,11 @@ export function nextLevel(s: Save): { chapter: number; level: number } {
   }
   return { chapter: DUNGEONS.length - 1, level: BOSS_LEVEL };
 }
+// Le niveau qui suit celui qu'on vient de gagner (null après le tout dernier).
+export function following(s: Save, chapter: number, level: number): { chapter: number; level: number } | null {
+  const next = level < BOSS_LEVEL ? { chapter, level: level + 1 } : { chapter: chapter + 1, level: 0 };
+  return next.chapter < DUNGEONS.length && levelUnlocked(s, next.chapter, next.level) ? next : null;
+}
 // Une étoile pour la victoire, une sans héros tombé, une pour la rapidité.
 export const STAR_TIME = 15;                    // secondes de combat par salle
 export const rate = (run: { downs: number; time: number; waves: unknown[] }) =>

@@ -255,3 +255,12 @@ test('en mode Auto, chaque niveau du premier chapitre se gagne ; un bonus attend
     assert.equal(offers, s.waves.length - 1);
   }
 });
+
+test('enchaînement : niveau suivant, puis chapitre suivant, puis fin', () => {
+  const save = P.newSave();
+  P.reward(save, 0, 3, true, 0);
+  assert.deepEqual(P.following(save, 0, 0), { chapter: 0, level: 1 });
+  P.reward(save, 0, 4, true, BOSS_LEVEL);
+  assert.deepEqual(P.following(save, 0, BOSS_LEVEL), { chapter: 1, level: 0 });
+  assert.equal(P.following(save, 1, BOSS_LEVEL), null);
+});
