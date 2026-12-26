@@ -1,5 +1,5 @@
 export type HeroKind = 'gardien' | 'pretresse' | 'mage' | 'rodeuse';
-export type EnemyKind = 'gobelin' | 'orc' | 'dragon';
+export type EnemyKind = 'squelette' | 'brute' | 'dragon';
 export type Kind = HeroKind | EnemyKind;
 
 export interface Stats {
@@ -19,16 +19,16 @@ export const STATS: Record<Kind, Stats> = {
   pretresse: { name: 'Sœur Ysolde',        hp: 170, speed: 3.8, range: 4.5, damage: 8,  cooldown: 1.1, radius: 0.45, heal: 26, bolt: 0xfff2a8 },
   mage:      { name: 'Orwen l’Arcaniste', hp: 140, speed: 3.6, range: 5,   damage: 30, cooldown: 1.6, radius: 0.45, bolt: 0x8a6bff },
   rodeuse:   { name: 'Lyra la Rôdeuse',    hp: 180, speed: 4.2, range: 5.5, damage: 17, cooldown: 0.9, radius: 0.45, bolt: 0xe8d3a0 },
-  gobelin:   { name: 'Gobelin',            hp: 65,  speed: 2.5, range: 0.2, damage: 18, cooldown: 1.0, radius: 0.42 },
-  orc:       { name: 'Orc',                hp: 210, speed: 1.6, range: 0.3, damage: 39, cooldown: 1.5, radius: 0.62 },
+  squelette:   { name: 'Squelette',            hp: 65,  speed: 2.5, range: 0.2, damage: 18, cooldown: 1.0, radius: 0.42 },
+  brute:     { name: 'Brute squelette',                hp: 210, speed: 1.6, range: 0.3, damage: 39, cooldown: 1.5, radius: 0.62 },
   dragon:    { name: 'Vharn le Cendré',    hp: 1300, speed: 1.1, range: 0.9, damage: 62, cooldown: 1.8, radius: 1.2 },
 };
 
 export const WAVES: EnemyKind[][] = [
-  ['gobelin', 'gobelin', 'gobelin'],
-  ['gobelin', 'orc', 'gobelin', 'gobelin'],
-  ['orc', 'gobelin', 'gobelin', 'orc', 'gobelin', 'gobelin'],
-  ['dragon', 'gobelin', 'gobelin'],
+  ['squelette', 'squelette', 'squelette'],
+  ['squelette', 'brute', 'squelette', 'squelette'],
+  ['brute', 'squelette', 'squelette', 'brute', 'squelette', 'squelette'],
+  ['dragon', 'squelette', 'squelette'],
 ];
 
 export const SKILLS: Record<HeroKind, { label: string; cooldown: number }> = {

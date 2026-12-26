@@ -9,10 +9,10 @@ const run = (s: State, seconds: number, each?: (s: State) => void) => {
 };
 const hero = (s: State, kind: string) => s.units.find(u => u.kind === kind)!;
 
-// Joueur simulé : gobelins d'abord, soin du plus blessé, sortir des zones de feu.
+// Joueur simulé : squelettes d'abord, soin du plus blessé, sortir des zones de feu.
 function playWell(s: State) {
   const foes = s.units.filter(u => !u.hero);
-  const prey = foes.find(u => u.kind === 'gobelin') ?? foes[0];
+  const prey = foes.find(u => u.kind === 'squelette') ?? foes[0];
   const party = s.units.filter(u => u.hero && u.hp > 0);
   const ratio = (u: (typeof party)[number]) => u.hp / STATS[u.kind].hp;
   const weakest = [...party].sort((a, b) => ratio(a) - ratio(b))[0];
@@ -23,7 +23,7 @@ function playWell(s: State) {
     else if (prey) order(s, h.id, { type: 'target', id: prey.id });
   }
   if (foes.length > 2) { useSkill(s, 'gardien'); useSkill(s, 'mage'); }
-  if (foes.some(f => f.kind !== 'gobelin')) useSkill(s, 'rodeuse');
+  if (foes.some(f => f.kind !== 'squelette')) useSkill(s, 'rodeuse');
   if (party.filter(h => ratio(h) < 0.6).length > 1) useSkill(s, 'pretresse');
 }
 

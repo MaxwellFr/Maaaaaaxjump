@@ -17,9 +17,9 @@ export interface Unit {
   acted: number;      // > 0 juste après une action (animation)
 }
 
-export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number }
+export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 2; // change quand l’état sauvegardé devient incompatible
+export const VERSION = 3; // change quand l’état sauvegardé devient incompatible
 
 export interface State {
   v: number;
@@ -31,7 +31,7 @@ export interface State {
   slamTimer: number;
   slam: { x: number; z: number; t: number } | null;
   status: 'playing' | 'won' | 'lost';
-  fx: Fx[];           // événements du dernier pas
+  fx: Fx[];           // événements à afficher, vidés par l’affichage
 }
 
 function spawn(s: State, kind: Kind, x: number, z: number, hero = false): Unit {
@@ -93,13 +93,14 @@ export function useSkill(s: State, kind: HeroKind): boolean {
 }
 
 function heal(s: State, u: Unit, amount: number) {
+  const before = u.hp;
   u.hp = Math.min(STATS[u.kind].hp, u.hp + amount);
-  s.fx.push({ type: 'heal', x: u.x, z: u.z });
+  s.fx.push({ type: 'heal', x: u.x, z: u.z, amount: Math.round(u.hp - before) });
 }
 
 function hurt(s: State, u: Unit, amount: number) {
   u.hp = Math.max(0, u.hp - amount);
-  s.fx.push({ type: 'hit', x: u.x, z: u.z });
+  s.fx.push({ type: 'hit', x: u.x, z: u.z, amount });
 }
 
 function moveTo(u: Unit, x: number, z: number, dt: number) {
@@ -158,8 +159,8 @@ function enemyStep(s: State, u: Unit, dt: number) {
   const heroes = s.units.filter(h => h.hero && alive(h));
   const guard = heroes.find(h => h.kind === 'gardien');
   const healer = heroes.find(h => h.kind === 'pretresse');
-  // Les gobelins foncent sur la prêtresse : au gardien de la protéger.
-  const target = (s.taunt > 0 && guard) || (u.kind === 'gobelin' && healer) || nearest(u, heroes);
+  // Les squelettes foncent sur la prêtresse : au gardien de la protéger.
+  const target = (s.taunt > 0 && guard) || (u.kind === 'squelette' && healer) || nearest(u, heroes);
   if (target) engage(s, u, target, dt);
 }
 
@@ -199,7 +200,6 @@ function separate(units: Unit[]) {
 }
 
 export function step(s: State, dt: number) {
-  s.fx = s.fx.filter(() => false);
   if (s.status !== 'playing') return;
   s.taunt = Math.max(0, s.taunt - dt);
   for (const u of s.units) {

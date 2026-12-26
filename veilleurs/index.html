@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Les Veilleurs de Cendreval</title>
-<meta name="claude:search" content="Les Veilleurs de Cendreval est un jeu de combat tactique fantasy médiévale en 3D low-poly : on dirige au doigt un gardien, une prêtresse, un mage et une rôdeuse contre des gobelins, des orcs et un dragon.">
+<meta name="claude:search" content="Les Veilleurs de Cendreval est un jeu de combat tactique fantasy médiévale en 3D low-poly : on dirige au doigt un gardien, une prêtresse, un mage et une rôdeuse contre des squelettes, des brutes et un dragon.">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: #2b2430; color: #fff; font: 15px/1.45 system-ui, sans-serif; }
@@ -24,6 +24,10 @@
   #panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
   #panel[hidden] { display: none; }
   #panel div { max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  #panel { background: #0d0f18b8 !important; }
+  .num { position: absolute; font-size: 16px; transform: translate(-50%, 0); text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: rise .8s ease-out forwards; }
+  .num.hit { color: #ffd27a; } .num.heal { color: #7dffa0; }
+  @keyframes rise { to { margin-top: -34px; opacity: 0; } }
   h1 { font: 700 30px/1.2 Georgia, serif; color: #f2c230; }
 </style>
 </head>

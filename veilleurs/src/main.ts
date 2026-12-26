@@ -3,6 +3,7 @@ import type { HeroKind } from './config.ts';
 import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
+import { loadModels } from './models.ts';
 
 declare global {
   interface Window {
@@ -12,7 +13,7 @@ declare global {
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const stage = $('stage');
-const view = createView($('scene'));
+let view: ReturnType<typeof createView>;
 const line = $<SVGLineElement>('line');
 const bars = new Map<number, HTMLElement>();
 const skills = Object.keys(SKILLS) as HeroKind[];
@@ -75,11 +76,11 @@ function show(next: typeof mode, title = '', text = '', button = '') {
   $('go').textContent = button;
 }
 
-const showMenu = () => show('menu', 'Les Veilleurs de Cendreval', 'Glisse ton doigt d’un héros vers un ennemi pour attaquer, vers le sol pour te déplacer. Sœur Ysolde soigne les alliés vers qui tu la glisses. Les gobelins la visent : protège-la !', 'Aux armes !');
+const showMenu = () => show('menu', 'Les Veilleurs de Cendreval', 'Glisse ton doigt d’un héros vers un ennemi pour attaquer, vers le sol pour te déplacer. Sœur Ysolde soigne les alliés vers qui tu la glisses. Les squelettes la visent : protège-la !', 'Aux armes !');
 const showPause = () => show('pause', 'Pause', '', 'Reprendre');
 
 $('go').addEventListener('click', () => {
-  if (mode === 'end') { state = createState(); selected = null; }
+  if (mode === 'end') { state = createState(); selected = null; view.reset(); }
   show('play');
 });
 $('pause').addEventListener('click', () => { if (mode === 'play') showPause(); });
@@ -127,27 +128,52 @@ function hud() {
   }
 }
 
+// Chiffres de dégâts et de soins qui s'envolent.
+function numbers() {
+  for (const fx of state.fx) {
+    if (!fx.amount || (fx.type !== 'hit' && fx.type !== 'heal')) continue;
+    const p = view.toScreen(fx.x, 1.8, fx.z);
+    const el = document.createElement('b');
+    el.className = `num ${fx.type}`;
+    el.textContent = `${fx.type === 'heal' ? '+' : ''}${fx.amount}`;
+    el.style.left = `${p.x + (Math.random() - 0.5) * 24}px`;
+    el.style.top = `${p.y}px`;
+    el.addEventListener('animationend', () => el.remove());
+    $('bars').appendChild(el);
+  }
+}
+
 // Pas de temps fixe : même vitesse sur un écran 60 Hz ou 120 Hz.
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const fx: State['fx'] = [];
   if (mode === 'play') {
     acc += dt;
-    while (acc >= STEP) { step(state, STEP); fx.push(...state.fx); state.fx = []; acc -= STEP; }
+    while (acc >= STEP) { step(state, STEP); acc -= STEP; }
     if (state.status === 'won') show('end', 'Victoire !', 'Vharn le Cendré est tombé. Cendreval est sauvée.', 'Rejouer');
     if (state.status === 'lost') show('end', 'Les ruines sont perdues…', `Les Veilleurs sont tombés à la vague ${state.wave + 1}.`, 'Réessayer');
   }
-  state.fx = fx;
-  view.sync(state, selected, mode === 'play' ? dt : 0, now / 1000);
+  view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
+  numbers();
   state.fx = [];
   hud();
   requestAnimationFrame(frame);
 }
 
-function boot(saved: unknown) {
+async function boot(saved: unknown) {
+  const go = $<HTMLButtonElement>('go');
+  show('menu', 'Les Veilleurs de Cendreval', '', 'Chargement…');
+  go.disabled = true;
+  try {
+    view = createView($('scene'), await loadModels());
+  } catch (error) {
+    console.error(error);
+    $('text').textContent = 'Le jeu n’a pas pu démarrer sur cet appareil. Recharge la page pour réessayer.';
+    return;
+  }
+  go.disabled = false;
   const old = saved as State | undefined;
   if (old?.v === VERSION) { state = old; showPause(); } else showMenu();
   view.resize();
