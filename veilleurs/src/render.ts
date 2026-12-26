@@ -422,7 +422,8 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
       } else if (fx.type === 'fire') {
         const m = sprite(0xff6a1f, 1.6);
         meteors.push({ s: m, x: fx.x, z: fx.z, t: 0 });
-      } else if (fx.type === 'heal') burst(fx.x, 0.3, fx.z, 0x5dff86, 7, 1, 2.2, 0.35);
+      } else if (fx.type === 'burst') burst(fx.x, 0.5, fx.z, fx.color!, 14, 1.2, 2.4, 0.5);
+      else if (fx.type === 'heal') burst(fx.x, 0.3, fx.z, 0x5dff86, 7, 1, 2.2, 0.35);
       else if (fx.type === 'slam') { burst(fx.x, 0.3, fx.z, 0xff5a1f, 36, SLAM.radius * 1.5, 3.5, 0.9); shake = 0.45; }
       else burst(fx.x, 0.9, fx.z, 0xffd27a, 4, 0.4, 1.2, 0.3);
     }

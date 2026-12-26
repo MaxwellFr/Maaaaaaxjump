@@ -73,19 +73,46 @@
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
   .card { background: #25233a; border: 2px solid #f2c23066; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
   .card h3 { font: 700 17px Georgia, serif; } .card p { flex: none; } .card.locked { opacity: 0.6; border-color: #555; }
-  #screen nav { display: flex; gap: 6px; flex: none; }
-  #screen .tab { position: relative; flex: 1; min-width: 0; background: #25233a; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 3px; }
+  #screen header nav { flex: 1; display: flex; gap: 5px; justify-content: center; min-width: 0; }
+  #screen .tab { position: relative; background: #25233a; display: flex; flex-direction: column; align-items: center; padding: 2px 4px; min-width: 0; flex: 0 1 56px; }
   #screen .tab.on { background: #3d3a63; outline: 2px solid #f2c230; }
-  .tab small { font-size: 12px; overflow: hidden; }
-  .tab .face { width: 34px; height: 34px; }
-  .tab u { position: absolute; top: 3px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d3d; }
+  #screen .tab.locked .face { filter: grayscale(1) brightness(0.6); }
+  .tab small { font-size: 10px; line-height: 1.2; }
+  .tab .face { width: 30px; height: 30px; }
+  .tab u { position: absolute; top: 1px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d3d; }
   .face { border-radius: 50%; background: radial-gradient(#fff3, #0000), var(--hero); border: 2px solid #f4e3b0; object-fit: cover; }
   /* Fiche d'un héros : le personnage à gauche, son équipement et ses talents à droite. */
-  .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(150px, 30%) 1fr; grid-template-rows: minmax(0, 1fr); gap: 12px; }
+  .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(130px, 24%) 1fr; grid-template-rows: minmax(0, 1fr); gap: 12px; }
   .sheet aside { display: flex; flex-direction: column; text-align: center; font-size: 13px; min-height: 0; }
   #model { flex: 1; min-height: 110px; position: relative; border-radius: 14px; background: radial-gradient(ellipse at 50% 80%, #6a5fa8, #201e33 70%); }
   #model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .lists { overflow-y: auto; touch-action: auto; min-height: 0; }
+  .panel { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+  .lists { flex: 1; overflow-y: auto; touch-action: auto; min-height: 0; }
+  .subtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #screen .subtabs button { background: #25233a; font-size: 12px; padding: 7px 4px; border-bottom: 3px solid transparent; }
+  #screen .subtabs button.on { background: #3d3a63; border-color: #f2c230; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  #screen .slot { background: #25233a; border: 2px dashed #6c6789; font-size: 12px; padding: 6px; min-height: 48px; }
+  #screen .slot.full { border-style: solid; }
+  #screen .slot.on { border-color: #f2c230; background: #3d3a63; }
+  .slot small { display: block; color: #f2c230; font-weight: 400; }
+  .points { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 4px; min-height: 26px; }
+  #screen button.small { font-size: 11px; padding: 4px 8px; background: #5c5360; }
+  .tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .branch { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+  #screen .branch h4 { margin: 0 0 3px; font-size: 12px; }
+  .branch i { width: 3px; height: 8px; margin: 0 auto; background: #6c6789; }
+  .branch .on + i { background: #5fe070; }
+  #screen .node { background: #25233a; border: 2px solid #4a4666; padding: 4px; min-height: 50px; font-size: 12px; line-height: 1.2; }
+  .node span { display: block; font-weight: 400; font-size: 11px; color: #c9c4d6; }
+  #screen .node:disabled { opacity: 0.5; }
+  #screen .node.ready { border-color: #f2c230; background: #3a3350; }
+  #screen .node.on { opacity: 1; border-color: #5fe070; background: #34503c; }
+  #screen .row.power { grid-template-columns: 40px 1fr auto; align-items: center; }
+  .power i { grid-row: 1 / span 2; width: 38px; height: 38px; padding: 7px; border-radius: 50%; background: var(--hero); border: 2px solid #f4e3b0; }
+  .power svg { width: 100%; height: 100%; display: block; }
+  #screen .row.power b, #screen .row.power span { grid-column: 2; } #screen .row.power em { grid-column: 3; }
+  .sheet aside button { padding: 8px; font-size: 13px; }
   .team { display: flex; align-items: center; gap: 8px; flex: none; }
   .team .face { width: 46px; height: 46px; }
   .shelf { display: flex; align-items: center; gap: 6px; }

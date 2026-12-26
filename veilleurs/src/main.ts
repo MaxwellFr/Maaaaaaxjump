@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUNGEONS, SKILLS, TRAVEL } from './config.ts';
+import { ACTIVES, DUNGEONS, TRAVEL } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
@@ -7,7 +7,7 @@ import { createView } from './render.ts';
 import { createVillage } from './village.ts';
 import type { Building } from './village.ts';
 import { loadModels } from './models.ts';
-import { ICONS } from './icons.ts';
+import { ART, ICONS } from './icons.ts';
 import * as P from './progress.ts';
 import * as ui from './ui.ts';
 import { createPreview } from './preview.ts';
@@ -135,7 +135,7 @@ function villageHud() {
     el.style.top = `${p.y}px`;
     const soon = b === 'autel';
     const locked = b === 'forge' && level < P.UNLOCK.forge;
-    const news = (b === 'heros' && save.recruited.some(h => P.freePoints(save, h) > 0)) || (b === 'taverne' && P.HEROES.some(h => P.canRecruit(save, h)));
+    const news = (b === 'heros' && save.recruited.some(h => ui.pending(save, h))) || (b === 'taverne' && P.HEROES.some(h => P.canRecruit(save, h)));
     el.className = soon || locked ? 'locked' : news ? 'news' : '';
     const text = soon ? `${LABELS[b]} · bientôt` : locked ? `${LABELS[b]} · niveau ${P.UNLOCK.forge}` : LABELS[b];
     if (el.textContent !== text) el.textContent = text;
@@ -222,15 +222,16 @@ function skillBar() {
   $('right').textContent = '';
   $('legend').textContent = '';
   state.party.forEach((kind, i) => {
+    const active = ACTIVES[kind].find(a => a.id === state.actives[kind])!;
     const b = document.createElement('button');
     b.id = `skill-${kind}`;
     b.style.setProperty('--hero', ICONS[kind].color);
-    b.setAttribute('aria-label', SKILLS[kind].label);
-    b.innerHTML = `${ICONS[kind].art}<span></span>`;
+    b.setAttribute('aria-label', active.name);
+    b.innerHTML = `${ART[active.id]}<span></span>`;
     b.addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
     $(i < 2 ? 'left' : 'right').appendChild(b);
     const itemEl = document.createElement('li');
-    itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
+    itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ART[active.id]}</i><em><b>${active.name}</b> : ${active.help}</em>`;
     $('legend').appendChild(itemEl);
   });
 }

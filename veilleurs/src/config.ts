@@ -73,16 +73,36 @@ export const ROOM_COUNT = 4;
 export const SPAN = 22;
 export const TRAVEL = { rest: 1.2, walk: 3.8, entrance: 2.2 };
 
-export const SKILLS: Record<HeroKind, { label: string; cooldown: number }> = {
-  gardien:   { label: 'Provocation', cooldown: 10 },
-  pretresse: { label: 'Lumière', cooldown: 14 },
-  mage:      { label: 'Pluie de feu', cooldown: 12 },
-  rodeuse:   { label: 'Tir perçant', cooldown: 8 },
-  barbare:   { label: 'Tourbillon', cooldown: 9 },
-  voleuse:   { label: 'Frappe de l’ombre', cooldown: 8 },
+// Compétences principales (le bouton à l'écran). La première est connue d'emblée,
+// la seconde s'apprend au niveau ALT_LEVEL ; `power` dépend de la compétence.
+export interface Active { id: string; name: string; help: string; cooldown: number; power: number }
+export const ALT_LEVEL = 3;
+export const ACTIVES: Record<HeroKind, [Active, Active]> = {
+  gardien: [
+    { id: 'provocation', name: 'Provocation', help: 'Les ennemis attaquent le gardien pendant quelques secondes.', cooldown: 10, power: 4 },
+    { id: 'bouclier', name: 'Bouclier sacré', help: 'Tout le groupe subit deux fois moins de dégâts.', cooldown: 16, power: 5 },
+  ],
+  pretresse: [
+    { id: 'lumiere', name: 'Lumière', help: 'Soigne tout le groupe.', cooldown: 14, power: 60 },
+    { id: 'renaissance', name: 'Renaissance', help: 'Relève un héros tombé, sinon soigne beaucoup le plus blessé.', cooldown: 24, power: 110 },
+  ],
+  mage: [
+    { id: 'pluie', name: 'Pluie de feu', help: 'Frappe tous les ennemis.', cooldown: 12, power: 45 },
+    { id: 'nova', name: 'Nova de givre', help: 'Gèle tous les ennemis sur place.', cooldown: 16, power: 20 },
+  ],
+  rodeuse: [
+    { id: 'percant', name: 'Tir perçant', help: 'Un carreau dévastateur sur une cible.', cooldown: 8, power: 120 },
+    { id: 'paralysie', name: 'Carreau paralysant', help: 'Blesse une cible et l’immobilise longtemps.', cooldown: 11, power: 55 },
+  ],
+  barbare: [
+    { id: 'tourbillon', name: 'Tourbillon', help: 'Frappe tous les ennemis proches.', cooldown: 9, power: 70 },
+    { id: 'cri', name: 'Cri de guerre', help: 'Tout le groupe frappe bien plus fort.', cooldown: 18, power: 6 },
+  ],
+  voleuse: [
+    { id: 'ombre', name: 'Frappe de l’ombre', help: 'Bondit sur une cible et la frappe fort.', cooldown: 8, power: 100 },
+    { id: 'lames', name: 'Danse des lames', help: 'Frappe les trois ennemis les plus faibles.', cooldown: 10, power: 55 },
+  ],
 };
-// Force de base de chaque compétence (secondes de provocation, soin, dégâts).
-export const POWER: Record<HeroKind, number> = { gardien: 4, pretresse: 60, mage: 45, rodeuse: 120, barbare: 70, voleuse: 100 };
 export const PARTY_SIZE = 4;
 export const DEFAULT_PARTY: HeroKind[] = ['gardien', 'pretresse', 'mage', 'rodeuse'];
 

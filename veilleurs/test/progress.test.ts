@@ -45,17 +45,60 @@ test('première victoire : objet unique et donjon suivant débloqué, une seule 
   assert.equal(P.reward(save, 0, 4, true).item, null);
 });
 
-test('talents : un point par niveau, avec prérequis', () => {
+test('arbre de talents : un point par niveau, voie par voie', () => {
   const save = P.newSave();
   P.learn(save, 'gardien', 'rempart');
   assert.deepEqual(save.talents.gardien, [], 'aucun point au niveau 1');
   save.xp = 200;
-  P.learn(save, 'gardien', 'defi');
-  assert.deepEqual(save.talents.gardien, [], 'prérequis manquant');
+  P.learn(save, 'gardien', 'acier');
+  assert.deepEqual(save.talents.gardien, [], 'talent précédent manquant');
   P.learn(save, 'gardien', 'rempart');
-  P.learn(save, 'gardien', 'defi');
-  assert.deepEqual(save.talents.gardien, ['rempart', 'defi']);
-  assert.ok(P.runFor(save, 0).stats.gardien.hp > P.runFor(P.newSave(), 0).stats.gardien.hp * 1.25);
+  P.learn(save, 'gardien', 'acier');
+  P.learn(save, 'gardien', 'indomptable');
+  assert.deepEqual(save.talents.gardien, ['rempart', 'acier'], 'plus de point');
+  assert.ok(P.runFor(save, 0).perks.gardien.armor > 0);
+  P.resetTalents(save, 'gardien');
+  assert.equal(P.freePoints(save, 'gardien'), 2);
+});
+
+test('passives et compétence principale se débloquent avec les niveaux', () => {
+  const save = P.newSave();
+  P.togglePassive(save, 'mage', 'barriere');
+  P.chooseActive(save, 'mage', 'nova');
+  assert.deepEqual([save.passives.mage, save.active.mage], [[], 'pluie']);
+  save.xp = 160;
+  P.togglePassive(save, 'mage', 'barriere');
+  P.togglePassive(save, 'mage', 'givre');
+  P.chooseActive(save, 'mage', 'nova');
+  assert.deepEqual([save.passives.mage, save.active.mage], [['barriere'], 'nova'], 'un seul emplacement');
+  const run = P.runFor(save, 0);
+  assert.deepEqual([run.actives.mage, run.perks.mage.armor], ['nova', 0.2]);
+});
+
+test('en combat : la nova gèle, la renaissance relève, le second souffle sauve', () => {
+  const save = P.newSave();
+  save.xp = 520;
+  P.chooseActive(save, 'mage', 'nova');
+  P.chooseActive(save, 'pretresse', 'renaissance');
+  for (const id of ['rempart', 'acier', 'indomptable']) P.learn(save, 'gardien', id);
+  const s = createState(P.runFor(save, 0));
+  while (s.phase !== 'fight') step(s, 1 / 60);
+  const hero = (k: string) => s.units.find(u => u.kind === k)!;
+  assert.equal(useSkill(s, 'mage'), true);
+  const foe = s.units.find(u => !u.hero)!, x = foe.x;
+  step(s, 0.5);
+  assert.equal(foe.x, x, 'immobilisé');
+  hero('rodeuse').hp = 0;
+  useSkill(s, 'pretresse');
+  assert.ok(hero('rodeuse').hp > 0);
+  const guard = hero('gardien');
+  hero('pretresse').hp = 0;
+  hero('mage').hp = 0;
+  hero('rodeuse').hp = 0;
+  guard.hp = 1;
+  s.taunt = 20;
+  for (let i = 0; i < 600 && !guard.saved; i++) step(s, 1 / 60);
+  assert.ok(guard.saved && guard.hp > 0);
 });
 
 test('forge et équipement', () => {
@@ -123,9 +166,10 @@ test('les anciennes armes prennent le type de leur porteur', () => {
 
 test('une sauvegarde incomplète ou abîmée se relit', () => {
   assert.equal(P.parseSave('{{').gold, 0);
-  const s = P.parseSave('{"gold":42,"talents":{"mage":["brasier"]},"items":[{"uid":1,"id":"disparu","by":null}]}');
+  const s = P.parseSave('{"gold":42,"talents":{"mage":["brasier","ancien","cristal"]},"items":[{"uid":1,"id":"disparu","by":null}]}');
   assert.equal(s.gold, 42);
   assert.deepEqual(s.talents.gardien, []);
+  assert.deepEqual(s.talents.mage, ['brasier'], 'talents inconnus ou orphelins écartés');
   assert.deepEqual(s.items, []);
 });
 
@@ -135,8 +179,11 @@ test('équilibre : le premier donjon se gagne en jouant, le second demande de pr
   assert.equal(play(fresh, 0, false).status, 'lost');
   assert.equal(play(fresh, 1).status, 'lost');
   const strong = P.newSave();
-  strong.xp = 520;
-  strong.talents = { ...strong.talents, gardien: ['rempart', 'riposte', 'defi'], pretresse: ['grace', 'aube', 'ferveur'], mage: ['brasier', 'meteores', 'celerite'], rodeuse: ['oeil', 'cadence', 'empennage'] };
+  strong.xp = 1500;
+  for (const h of P.HEROES) {
+    for (const branch of P.TREES[h]) for (const n of branch.nodes) P.learn(strong, h, n.id);
+    for (const p of P.PASSIVES[h]) P.togglePassive(strong, h, p.id);
+  }
   P.HEROES.forEach((h, i) => {
     strong.items.push({ uid: i * 2 + 1, id: `${P.familyOf(h)}2`, by: h }, { uid: i * 2 + 2, id: 'armure2', by: h });
   });

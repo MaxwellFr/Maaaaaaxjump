@@ -32,3 +32,11 @@ Village → choisir un donjon → combats salle par salle → récompenses → a
 ## Règle d'équipement
 
 Chaque classe a son type d'arme : épées pour le gardien, le barbare et la voleuse ; bâtons pour le mage et la prêtresse ; arbalète pour la rôdeuse. Les armures vont à tous.
+
+## Profondeur d'un héros
+
+- Équipement : arme, armure, bijou.
+- Arbre de talents : trois voies de trois talents, un point par niveau (7 points au maximum, donc il faut choisir).
+- Compétences passives : trois par héros, un emplacement au niveau 2 et un second au niveau 5.
+- Compétence principale (bouton en combat) : deux par héros, la seconde au niveau 3.
+
