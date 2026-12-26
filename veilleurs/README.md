@@ -18,3 +18,5 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 - `src/dragon.ts` : modèle et animations du dragon
 - `src/models.ts`, `src/assets/` : modèles KayKit (CC0), préparés par `tools/assets.mjs`
 - `src/main.ts` : commandes tactiles et interface
+
+Icônes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et contributeurs), CC BY 3.0, extraites avec `node tools/icons.mjs`. Le crédit est affiché dans le village.

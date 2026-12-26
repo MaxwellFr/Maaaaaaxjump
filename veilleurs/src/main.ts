@@ -7,7 +7,7 @@ import { createView } from './render.ts';
 import { createVillage } from './village.ts';
 import type { Building } from './village.ts';
 import { loadModels } from './models.ts';
-import { ART, ICONS } from './icons.ts';
+import { ICONS, svg } from './icons.ts';
 import * as P from './progress.ts';
 import * as ui from './ui.ts';
 import { createPreview } from './preview.ts';
@@ -208,6 +208,8 @@ $('reset').addEventListener('click', () => {
   $('reset').textContent = 'Recommencer';
 });
 
+$('credits').addEventListener('click', () => ($('thanks').hidden = !$('thanks').hidden));
+
 // Plein écran, sur les appareils qui l'autorisent (pas l'iPhone).
 if (document.fullscreenEnabled) {
   $('full').hidden = false;
@@ -227,11 +229,11 @@ function skillBar() {
     b.id = `skill-${kind}`;
     b.style.setProperty('--hero', ICONS[kind].color);
     b.setAttribute('aria-label', active.name);
-    b.innerHTML = `${ART[active.id]}<span></span>`;
+    b.innerHTML = `${svg(active.id)}<span></span>`;
     b.addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
     $(i < 2 ? 'left' : 'right').appendChild(b);
     const itemEl = document.createElement('li');
-    itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ART[active.id]}</i><em><b>${active.name}</b> : ${active.help}</em>`;
+    itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${svg(active.id)}</i><em><b>${active.name}</b> : ${active.help}</em>`;
     $('legend').appendChild(itemEl);
   });
 }

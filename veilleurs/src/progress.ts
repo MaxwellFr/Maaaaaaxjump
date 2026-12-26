@@ -66,6 +66,17 @@ export const TREES: Record<HeroKind, Branch[]> = {
 };
 
 // Passives : une à équiper dès le niveau 2, une seconde au niveau 5.
+// Les deux premiers talents d'une voie ont trois rangs, le dernier un seul.
+export const maxRank = (tier: number) => (tier < 2 ? 3 : 1);
+export const POINTS_PER_LEVEL = 2;
+export const rankOf = (s: Save, hero: HeroKind, id: string) => s.talents[hero].filter(t => t === id).length;
+
+export const MAX_SKILL = 5;
+export const skillLevel = (s: Save, id: string) => s.ranks[id] ?? 1;
+export const skillCost = (s: Save, id: string) => skillLevel(s, id) * 60;
+export const activeBoost = (level: number) => 1 + (level - 1) * 0.12;
+export const passiveBoost = (level: number) => 1 + (level - 1) * 0.15;
+
 export const PASSIVE_LEVELS = [2, 5];
 export const PASSIVES: Record<HeroKind, Talent[]> = {
   gardien: [t('garde', 'Garde haute', '-12 % de dégâts subis', { armor: 0.12 }), t('pointes', 'Armure à pointes', 'Renvoie 20 % des coups', { thorns: 0.2 }), t('vigueur', 'Vigueur', 'Régénère sa vie', { regen: 0.015 })],
@@ -76,11 +87,18 @@ export const PASSIVES: Record<HeroKind, Talent[]> = {
   voleuse: [t('sournois', 'Coup sournois', 'Coups doubles (1 sur 5)', { crit: 0.2 }), t('rapine', 'Rapine', 'Vole 15 % de la vie', { lifesteal: 0.15 }), t('relance', 'Relance', 'Chaque mort recharge (2 s)', { haste: 2 })],
 };
 
-export type Slot = 'arme' | 'armure' | 'bijou';
+export type Slot = 'casque' | 'amulette' | 'torse' | 'gants' | 'ceinture' | 'bottes' | 'anneau' | 'arme';
+export const SLOTS: Record<Slot, string> = {
+  casque: 'Casque', amulette: 'Amulette', torse: 'Torse', gants: 'Gants',
+  ceinture: 'Ceinture', bottes: 'Bottes', anneau: 'Anneau', arme: 'Arme',
+};
 export type Family = 'epee' | 'baton' | 'arbalete';
-export interface Item { id: string; name: string; slot: Slot; text: string; mods: Mods; family?: Family; forge?: number; cost?: number }
+export interface Item {
+  id: string; name: string; slot: Slot; tier: number; glyph: string; mods: Mods;
+  family?: Family; forge?: number; cost?: number;
+}
 
-// Chaque classe a son type d'arme ; les armures vont à tout le monde.
+// Chaque classe a son type d'arme ; le reste va à tout le monde.
 export const FAMILIES: Record<Family, { label: string; users: HeroKind[] }> = {
   epee:     { label: 'Épées', users: ['gardien', 'barbare', 'voleuse'] },
   baton:    { label: 'Bâtons', users: ['pretresse', 'mage'] },
@@ -88,28 +106,36 @@ export const FAMILIES: Record<Family, { label: string; users: HeroKind[] }> = {
 };
 export const familyOf = (hero: HeroKind) => (Object.keys(FAMILIES) as Family[]).find(f => FAMILIES[f].users.includes(hero))!;
 
-const TIERS = [
-  { bonus: 0.12, forge: 1, cost: 60, names: ['Épée en fer', 'Bâton de chêne', 'Arbalète de chasse'] },
-  { bonus: 0.25, forge: 2, cost: 160, names: ['Épée en acier', 'Bâton de cristal', 'Arbalète renforcée'] },
-  { bonus: 0.4, forge: 3, cost: 340, names: ['Épée runique', 'Bâton runique', 'Arbalète runique'] },
-];
-const WEAPONS: Item[] = TIERS.flatMap((t, i) => (Object.keys(FAMILIES) as Family[]).map((family, f): Item => ({
-  id: `${family}${i + 1}`, name: t.names[f], slot: 'arme', family,
-  text: `+${Math.round(t.bonus * 100)} % ${family === 'baton' ? 'dégâts et soins' : 'dégâts'}`,
-  mods: { damage: t.bonus, heal: t.bonus }, forge: t.forge, cost: t.cost,
-})));
+// Trois qualités par emplacement, une par niveau de forge.
+const POWERS = [1, 2, 3.2];
+const COSTS = [50, 150, 330];
+const ARMOURY: Record<Exclude<Slot, 'arme'>, { names: string[]; mods: (k: number) => Mods }> = {
+  casque:   { names: ['Coiffe de cuir', 'Heaume d’acier', 'Heaume runique'], mods: k => ({ hp: 0.05 * k }) },
+  amulette: { names: ['Pendentif d’os', 'Amulette du temps', 'Amulette runique'], mods: k => ({ skillCooldown: -0.05 * k }) },
+  torse:    { names: ['Armure de cuir', 'Cotte de mailles', 'Harnois de plates'], mods: k => ({ hp: 0.15 * k }) },
+  gants:    { names: ['Gants de cuir', 'Gantelets d’acier', 'Gantelets runiques'], mods: k => ({ damage: 0.04 * k, heal: 0.04 * k }) },
+  ceinture: { names: ['Ceinturon', 'Ceinture cloutée', 'Ceinture runique'], mods: k => ({ hp: 0.03 * k, regen: 0.004 * k }) },
+  bottes:   { names: ['Bottes de marche', 'Bottes ferrées', 'Bottes runiques'], mods: k => ({ armor: 0.025 * k }) },
+  anneau:   { names: ['Anneau de cuivre', 'Anneau d’argent', 'Anneau runique'], mods: k => ({ crit: 0.04 * k }) },
+};
+const WEAPON_NAMES: Record<Family, string[]> = {
+  epee: ['Épée en fer', 'Épée en acier', 'Épée runique'],
+  baton: ['Bâton de chêne', 'Bâton de cristal', 'Bâton runique'],
+  arbalete: ['Arbalète de chasse', 'Arbalète renforcée', 'Arbalète runique'],
+};
 
 export const ITEMS: Item[] = [
-  ...WEAPONS,
-  { id: 'armure1', name: 'Armure de cuir', slot: 'armure', text: '+15 % de vie', mods: { hp: 0.15 }, forge: 1, cost: 50 },
-  { id: 'armure2', name: 'Cotte de mailles', slot: 'armure', text: '+30 % de vie', mods: { hp: 0.3 }, forge: 2, cost: 140 },
-  { id: 'armure3', name: 'Harnois de plates', slot: 'armure', text: '+50 % de vie', mods: { hp: 0.5 }, forge: 3, cost: 300 },
-  { id: 'bague', name: 'Bague de vigueur', slot: 'bijou', text: '+10 % de dégâts, soins et vie', mods: { damage: 0.1, heal: 0.1, hp: 0.1 }, forge: 1, cost: 80 },
-  { id: 'amulette', name: 'Amulette du temps', slot: 'bijou', text: 'Compétence 20 % plus vite', mods: { skillCooldown: -0.2 }, forge: 2, cost: 180 },
-  { id: 'talisman', name: 'Talisman de vie', slot: 'bijou', text: 'Régénère sa vie en combat', mods: { regen: 0.02 }, forge: 3, cost: 320 },
+  ...(Object.keys(FAMILIES) as Family[]).flatMap(family => [0.12, 0.25, 0.4].map((bonus, i): Item => ({
+    id: `${family}${i + 1}`, name: WEAPON_NAMES[family][i], slot: 'arme', family, tier: i + 1, glyph: family,
+    mods: family === 'baton' ? { damage: bonus, heal: bonus } : { damage: bonus }, forge: i + 1, cost: [60, 160, 340][i],
+  }))),
+  ...(Object.keys(ARMOURY) as (keyof typeof ARMOURY)[]).flatMap(slot => POWERS.map((k, i): Item => ({
+    id: `${slot}${i + 1}`, name: ARMOURY[slot].names[i], slot, tier: i + 1, glyph: slot,
+    mods: ARMOURY[slot].mods(k), forge: i + 1, cost: COSTS[i],
+  }))),
   // Trouvés seulement en donjon.
-  { id: 'croc', name: 'Croc de Vharn', slot: 'arme', family: 'epee', text: '+30 % dégâts, +10 % de vie', mods: { damage: 0.3, hp: 0.1 } },
-  { id: 'couronne', name: 'Couronne de Morvath', slot: 'armure', text: '+35 % de vie, compétence 20 % plus vite', mods: { hp: 0.35, skillCooldown: -0.2 } },
+  { id: 'croc', name: 'Croc de Vharn', slot: 'arme', family: 'epee', tier: 4, glyph: 'croc', mods: { damage: 0.3, hp: 0.1 } },
+  { id: 'couronne', name: 'Couronne de Morvath', slot: 'casque', tier: 4, glyph: 'couronne', mods: { hp: 0.35, skillCooldown: -0.2 } },
 ];
 export const item = (id: string) => ITEMS.find(i => i.id === id)!;
 export const canWear = (hero: HeroKind, id: string) => {
@@ -117,12 +143,46 @@ export const canWear = (hero: HeroKind, id: string) => {
   return !family || FAMILIES[family].users.includes(hero);
 };
 
-// Les anciennes armes « génériques » prennent le type de leur porteur.
+// Chaque « + » renforce l'objet de 10 %. La forge fixe le maximum.
+export const maxPlus = (s: Save) => [0, 4, 7, 10][s.forge];
+export const enhanceCost = (o: Owned) => (o.plus + 1) * 12 * item(o.id).tier;
+export const scaled = (mods: Mods, factor: number): Mods =>
+  Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, v * factor]));
+export const itemMods = (id: string, plus: number) => scaled(item(id).mods, 1 + plus * 0.1);
+export function enhance(s: Save, uid: number): boolean {
+  const o = s.items.find(i => i.uid === uid);
+  if (!o || o.plus >= maxPlus(s) || s.gold < enhanceCost(o)) return false;
+  s.gold -= enhanceCost(o);
+  o.plus++;
+  return true;
+}
+
+// Résumé lisible d'un effet.
+const pct = (v: number) => `${Math.round(Math.abs(v) * 1000) / 10} %`;
+const LABELS: Record<keyof Mods, (v: number) => string> = {
+  hp: v => `+${pct(v)} de vie`, damage: v => `+${pct(v)} de dégâts`, heal: v => `+${pct(v)} de soins`,
+  cooldown: v => `attaque ${pct(v)} plus vite`, range: v => `+${+v.toFixed(1)} de portée`,
+  power: v => `compétence +${pct(v)}`, skillCooldown: v => `recharge -${pct(v)}`,
+  armor: v => `-${pct(v)} de dégâts subis`, thorns: v => `renvoie ${pct(v)} des coups`, regen: v => `régénère ${pct(v)} /s`,
+  lifesteal: v => `vole ${pct(v)} en vie`, crit: v => `${pct(v)} de coups doubles`, splash: v => `${pct(v)} aux voisins`,
+  execute: v => `+${pct(v)} sur les blessés`, echo: v => `${pct(v)} du soin à un 2e allié`,
+  slow: v => `ralentit ${+v.toFixed(1)} s`, second: v => `survit avec ${pct(v)} (1 fois par salle)`, haste: v => `-${+v.toFixed(1)} s de recharge par mort`,
+};
+export function describe(mods: Mods): string {
+  const parts = (Object.entries(mods) as [keyof Mods, number][])
+    .filter(([k]) => !(k === 'heal' && mods.damage === mods.heal)).map(([k, v]) => LABELS[k](v));
+  if (mods.heal && mods.damage === mods.heal) parts[0] = `+${pct(mods.damage)} de dégâts et soins`;
+  return parts.join(' · ');
+}
+
+// Les anciens objets prennent leur nouvel identifiant ; les armes, le type de leur porteur.
+const RENAMED: Record<string, string> = { armure1: 'torse1', armure2: 'torse2', armure3: 'torse3', bague: 'anneau1', amulette: 'amulette2', talisman: 'ceinture3' };
 function upgradeItem(o: Owned): Owned {
   const old = /^arme(\d)$/.exec(o.id);
-  const next = old ? { ...o, id: `${familyOf(o.by ?? 'gardien')}${old[1]}` } : o;
-  if (!ITEMS.some(i => i.id === next.id)) return next;
-  return next.by && !canWear(next.by, next.id) ? { ...next, by: null } : next;
+  const id = old ? `${familyOf(o.by ?? 'gardien')}${old[1]}` : RENAMED[o.id] ?? o.id;
+  const next = { ...o, id, plus: Math.max(0, Math.min(10, Math.floor(o.plus ?? 0))) };
+  if (!ITEMS.some(i => i.id === id)) return next;
+  return next.by && !canWear(next.by, id) ? { ...next, by: null } : next;
 }
 
 export const HERO_LEVELS = [0, 60, 160, 320, 520, 780, 1100, 1500];   // expérience requise par niveau
@@ -130,7 +190,7 @@ export const PLAYER_LEVELS = [0, 40, 180, 420];
 export const FORGE_UPGRADES = [ { level: 2, player: 3, cost: 150 }, { level: 3, player: 4, cost: 350 } ];
 export const UNLOCK = { forge: 2 };
 
-export interface Owned { uid: number; id: string; by: HeroKind | null }
+export interface Owned { uid: number; id: string; by: HeroKind | null; plus: number }
 export interface Save {
   v: 1;
   gold: number;
@@ -138,6 +198,7 @@ export interface Save {
   talents: Record<HeroKind, string[]>;
   passives: Record<HeroKind, string[]>;         // passives équipées
   active: Record<HeroKind, string>;             // compétence principale choisie
+  ranks: Record<string, number>;                // niveau de chaque compétence (1 par défaut)
   items: Owned[];
   forge: number;
   cleared: number[];                            // donjons terminés au moins une fois
@@ -149,15 +210,20 @@ const perHero = <T>(make: (h: HeroKind) => T) => Object.fromEntries(HEROES.map(h
 
 export const newSave = (): Save => ({
   v: 1, gold: 0, xp: 0, items: [], forge: 1, cleared: [],
-  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id),
+  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {},
   recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
 });
 
 // Ne garde que des talents connus, dont le précédent de la voie est appris.
 const validTalents = (h: HeroKind, ids: string[] = []) =>
   TREES[h].flatMap(b => {
-    const end = b.nodes.findIndex(n => !ids.includes(n.id));
-    return b.nodes.slice(0, end < 0 ? b.nodes.length : end).map(n => n.id);
+    const kept: string[] = [];
+    for (let i = 0; i < b.nodes.length; i++) {
+      const count = Math.min(maxRank(i), ids.filter(id => id === b.nodes[i].id).length);
+      for (let n = 0; n < count; n++) kept.push(b.nodes[i].id);
+      if (count < maxRank(i)) break;
+    }
+    return kept;
   });
 
 // Relit une sauvegarde, même ancienne ou incomplète : rien de connu n'est perdu.
@@ -183,14 +249,15 @@ export function parseSave(text: string | null): Save {
 const levelFor = (table: number[], xp: number) => table.filter(need => xp >= need).length;
 export const heroLevel = (s: Save) => levelFor(HERO_LEVELS, s.xp);
 export const playerLevel = (s: Save) => levelFor(PLAYER_LEVELS, s.xp);
-export const freePoints = (s: Save, hero: HeroKind) => heroLevel(s) - 1 - s.talents[hero].length;
+export const freePoints = (s: Save, hero: HeroKind) => (heroLevel(s) - 1) * POINTS_PER_LEVEL - s.talents[hero].length;
 export const unlocked = (s: Save, dungeon: number) => dungeon === 0 || s.cleared.includes(dungeon - 1);
 
 export function canLearn(s: Save, hero: HeroKind, id: string) {
-  if (freePoints(s, hero) <= 0 || s.talents[hero].includes(id)) return false;
+  if (freePoints(s, hero) <= 0) return false;
   return TREES[hero].some(b => {
     const i = b.nodes.findIndex(n => n.id === id);
-    return i >= 0 && (i === 0 || s.talents[hero].includes(b.nodes[i - 1].id));
+    // Il faut avoir terminé le talent au-dessus.
+    return i >= 0 && rankOf(s, hero, id) < maxRank(i) && (i === 0 || rankOf(s, hero, b.nodes[i - 1].id) === maxRank(i - 1));
   });
 }
 export function learn(s: Save, hero: HeroKind, id: string) {
@@ -208,9 +275,20 @@ export function chooseActive(s: Save, hero: HeroKind, id: string) {
   const i = ACTIVES[hero].findIndex(a => a.id === id);
   if (i === 0 || (i === 1 && heroLevel(s) >= ALT_LEVEL)) s.active[hero] = id;
 }
+export function skillUnlocked(s: Save, hero: HeroKind, id: string) {
+  const i = ACTIVES[hero].findIndex(a => a.id === id);
+  if (i >= 0) return i === 0 || heroLevel(s) >= ALT_LEVEL;
+  return passiveSlots(s) > 0 && PASSIVES[hero].some(p => p.id === id);
+}
+export function upgradeSkill(s: Save, hero: HeroKind, id: string): boolean {
+  if (!skillUnlocked(s, hero, id) || skillLevel(s, id) >= MAX_SKILL || s.gold < skillCost(s, id)) return false;
+  s.gold -= skillCost(s, id);
+  s.ranks[id] = skillLevel(s, id) + 1;
+  return true;
+}
 export const activeOf = (s: Save, hero: HeroKind) => ACTIVES[hero].find(a => a.id === s.active[hero])!;
 
-const addItem = (s: Save, id: string) => s.items.push({ uid: s.items.reduce((m, i) => Math.max(m, i.uid), 0) + 1, id, by: null });
+const addItem = (s: Save, id: string) => s.items.push({ uid: s.items.reduce((m, i) => Math.max(m, i.uid), 0) + 1, id, by: null, plus: 0 });
 
 export function craft(s: Save, id: string): boolean {
   const it = item(id);
@@ -258,9 +336,9 @@ export function toggleParty(s: Save, hero: HeroKind) {
 export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
   const total: Required<Mods> = { ...noPerks(), hp: 0, damage: 0, heal: 0, cooldown: 0, range: 0, power: 0, skillCooldown: 0 };
   const sources = [
-    ...TREES[hero].flatMap(b => b.nodes).filter(n => s.talents[hero].includes(n.id)).map(n => n.mods),
-    ...PASSIVES[hero].filter(p => s.passives[hero].includes(p.id)).map(p => p.mods),
-    ...s.items.filter(o => o.by === hero).map(o => item(o.id).mods),
+    ...TREES[hero].flatMap(b => b.nodes.map((n, i) => scaled(n.mods, rankOf(s, hero, n.id) / maxRank(i)))),
+    ...PASSIVES[hero].filter(p => s.passives[hero].includes(p.id)).map(p => scaled(p.mods, passiveBoost(skillLevel(s, p.id)))),
+    ...s.items.filter(o => o.by === hero).map(o => itemMods(o.id, o.plus)),
   ];
   for (const mods of sources) for (const [key, value] of Object.entries(mods)) total[key as keyof Mods] += value;
   return total;
@@ -279,7 +357,7 @@ export function runFor(s: Save, dungeon: number): Run {
     st.range += m.range;
     run.actives[hero] = active.id;
     run.power[hero] = {
-      skill: +(active.power * (1 + m.power)).toFixed(1),
+      skill: +(active.power * (1 + m.power) * activeBoost(skillLevel(s, active.id))).toFixed(1),
       cooldown: +(active.cooldown * Math.max(0.4, 1 + m.skillCooldown)).toFixed(2),
     };
     for (const key of Object.keys(run.perks[hero]) as (keyof Perks)[]) run.perks[hero][key] = m[key];

@@ -45,20 +45,40 @@ test('première victoire : objet unique et donjon suivant débloqué, une seule 
   assert.equal(P.reward(save, 0, 4, true).item, null);
 });
 
-test('arbre de talents : un point par niveau, voie par voie', () => {
+test('arbre de talents : des rangs, voie par voie', () => {
   const save = P.newSave();
   P.learn(save, 'gardien', 'rempart');
   assert.deepEqual(save.talents.gardien, [], 'aucun point au niveau 1');
-  save.xp = 200;
+  save.xp = 160;   // niveau 3 : quatre points
   P.learn(save, 'gardien', 'acier');
-  assert.deepEqual(save.talents.gardien, [], 'talent précédent manquant');
+  assert.deepEqual(save.talents.gardien, [], 'il faut finir le talent au-dessus');
+  for (let i = 0; i < 3; i++) P.learn(save, 'gardien', 'rempart');
   P.learn(save, 'gardien', 'rempart');
+  assert.equal(P.rankOf(save, 'gardien', 'rempart'), 3, 'trois rangs au maximum');
   P.learn(save, 'gardien', 'acier');
-  P.learn(save, 'gardien', 'indomptable');
-  assert.deepEqual(save.talents.gardien, ['rempart', 'acier'], 'plus de point');
-  assert.ok(P.runFor(save, 0).perks.gardien.armor > 0);
+  P.learn(save, 'gardien', 'acier');
+  assert.equal(P.rankOf(save, 'gardien', 'acier'), 1, 'plus de point');
+  assert.ok(Math.abs(P.runFor(save, 0).perks.gardien.armor - 0.05) < 1e-9);
   P.resetTalents(save, 'gardien');
-  assert.equal(P.freePoints(save, 'gardien'), 2);
+  assert.equal(P.freePoints(save, 'gardien'), 4);
+});
+
+test('objets et compétences s’améliorent avec l’or', () => {
+  const save = P.newSave();
+  save.gold = 1000; save.xp = 160;
+  P.craft(save, 'torse1');
+  const [armor] = save.items;
+  P.equip(save, 'mage', armor.uid);
+  const before = P.runFor(save, 0);
+  while (P.enhance(save, armor.uid));
+  assert.equal(armor.plus, 4, 'la forge de niveau 1 limite à +4');
+  P.togglePassive(save, 'mage', 'barriere');
+  assert.equal(P.upgradeSkill(save, 'mage', 'pluie'), true);
+  assert.equal(P.upgradeSkill(save, 'mage', 'barriere'), true);
+  const after = P.runFor(save, 0);
+  assert.ok(after.stats.mage.hp > before.stats.mage.hp);
+  assert.ok(after.power.mage.skill > before.power.mage.skill);
+  assert.ok(after.perks.mage.armor > 0.2);
 });
 
 test('passives et compétence principale se débloquent avec les niveaux', () => {
@@ -80,7 +100,7 @@ test('en combat : la nova gèle, la renaissance relève, le second souffle sauve
   save.xp = 520;
   P.chooseActive(save, 'mage', 'nova');
   P.chooseActive(save, 'pretresse', 'renaissance');
-  for (const id of ['rempart', 'acier', 'indomptable']) P.learn(save, 'gardien', id);
+  for (const id of ['rempart', 'rempart', 'rempart', 'acier', 'acier', 'acier', 'indomptable']) P.learn(save, 'gardien', id);
   const s = createState(P.runFor(save, 0));
   while (s.phase !== 'fight') step(s, 1 / 60);
   const hero = (k: string) => s.units.find(u => u.kind === k)!;
@@ -148,7 +168,7 @@ test('un groupe avec les recrues peut gagner le premier donjon', () => {
 
 test('chaque classe n’utilise que son type d’arme', () => {
   const save = P.newSave();
-  save.items.push({ uid: 1, id: 'epee1', by: null }, { uid: 2, id: 'baton1', by: null });
+  save.items.push({ uid: 1, id: 'epee1', by: null, plus: 0 }, { uid: 2, id: 'baton1', by: null, plus: 0 });
   P.equip(save, 'rodeuse', 1);
   P.equip(save, 'mage', 1);
   assert.equal(save.items[0].by, null);
@@ -181,11 +201,11 @@ test('équilibre : le premier donjon se gagne en jouant, le second demande de pr
   const strong = P.newSave();
   strong.xp = 1500;
   for (const h of P.HEROES) {
-    for (const branch of P.TREES[h]) for (const n of branch.nodes) P.learn(strong, h, n.id);
+    for (const branch of P.TREES[h]) for (const n of branch.nodes) for (let r = 0; r < 3; r++) P.learn(strong, h, n.id);
     for (const p of P.PASSIVES[h]) P.togglePassive(strong, h, p.id);
   }
   P.HEROES.forEach((h, i) => {
-    strong.items.push({ uid: i * 2 + 1, id: `${P.familyOf(h)}2`, by: h }, { uid: i * 2 + 2, id: 'armure2', by: h });
+    strong.items.push({ uid: i * 2 + 1, id: `${P.familyOf(h)}2`, by: h, plus: 0 }, { uid: i * 2 + 2, id: 'torse2', by: h, plus: 0 });
   });
   assert.equal(play(strong, 1).status, 'won');
 });

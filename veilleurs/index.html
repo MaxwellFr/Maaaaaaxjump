@@ -82,57 +82,75 @@
   .tab u { position: absolute; top: 1px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d3d; }
   .face { border-radius: 50%; background: radial-gradient(#fff3, #0000), var(--hero); border: 2px solid #f4e3b0; object-fit: cover; }
   /* Fiche d'un héros : le personnage à gauche, son équipement et ses talents à droite. */
-  .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(130px, 24%) 1fr; grid-template-rows: minmax(0, 1fr); gap: 12px; }
-  .sheet aside { display: flex; flex-direction: column; text-align: center; font-size: 13px; min-height: 0; }
-  #model { flex: 1; min-height: 110px; position: relative; border-radius: 14px; background: radial-gradient(ellipse at 50% 80%, #6a5fa8, #201e33 70%); }
-  #model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .panel { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+  /* Cases d'icônes : bord épais, fond coloré selon la rareté ou le héros. */
+  .tile { position: relative; flex: none; display: inline-grid; place-items: center; width: 46px; height: 46px; padding: 0; border-radius: 9px; color: #fff7e0;
+    border: 2px solid #0d0c16; background: radial-gradient(circle at 50% 30%, #fff5, #0000 65%), linear-gradient(#0000, #0008), var(--c);
+    box-shadow: inset 0 0 0 2px #ffffff40, 0 2px 0 #0009; }
+  .tile svg { width: 74%; height: 74%; filter: drop-shadow(0 2px 0 #0009); }
+  .tile em { position: absolute; right: -2px; bottom: -3px; font: 800 11px system-ui, sans-serif; font-style: normal; color: #8dff7a; text-shadow: 0 0 3px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
+  .tile.round { border-radius: 50%; }
+  .tile.big { width: 58px; height: 58px; border-color: #f2c230; }
+  .tile.empty { border: 2px dashed #8d88ab; box-shadow: none; }
+  .tile.empty svg { opacity: 0.35; }
+  .tile.closed { filter: grayscale(1) brightness(0.55); }
+  .tile.on { outline: 3px solid #f2c230; outline-offset: 1px; }
+  .tile.worn::before { content: '✓'; position: absolute; top: -4px; left: -3px; font-size: 11px; background: #2f8a4a; border-radius: 50%; width: 15px; height: 15px; line-height: 15px; }
+  #screen button.tile:disabled { opacity: 1; }
+
   .lists { flex: 1; overflow-y: auto; touch-action: auto; min-height: 0; }
-  .subtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-  #screen .subtabs button { background: #25233a; font-size: 12px; padding: 7px 4px; border-bottom: 3px solid transparent; }
+  .subtabs { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(3, 1fr); gap: 4px; flex: none; align-items: center; }
+  .subtabs span { font-size: 13px; line-height: 1.15; overflow: hidden; white-space: nowrap; }
+  .subtabs small { display: block; color: #b9b4c6; font-size: 11px; }
+  #screen .subtabs button { background: #25233a; font-size: 12px; padding: 6px 4px; border-bottom: 3px solid transparent; }
   #screen .subtabs button.on { background: #3d3a63; border-color: #f2c230; }
-  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-  #screen .slot { background: #25233a; border: 2px dashed #6c6789; font-size: 12px; padding: 6px; min-height: 48px; }
-  #screen .slot.full { border-style: solid; }
-  #screen .slot.on { border-color: #f2c230; background: #3d3a63; }
-  .slot small { display: block; color: #f2c230; font-weight: 400; }
-  .points { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 4px; min-height: 26px; }
+  #screen:has(nav) .body { overflow: hidden; gap: 6px; padding-bottom: 2px; }
+
+  /* Le personnage au centre, ses emplacements autour. */
+  .doll { display: grid; grid-template-columns: 52px minmax(90px, 1fr) 52px minmax(190px, 36%); grid-template-rows: minmax(0, 1fr); gap: 6px; height: 100%; min-height: 236px; }
+  .column { display: flex; flex-direction: column; justify-content: space-around; align-items: center; gap: 4px; }
+  .stand { display: flex; flex-direction: column; min-height: 0; }
+  .stand p { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; padding-top: 3px; }
+  .stand p svg { width: 14px; height: 14px; color: #f2c230; margin-left: 6px; }
+  #model { flex: 1; min-height: 90px; position: relative; border-radius: 14px; background: radial-gradient(ellipse at 50% 80%, #6a5fa8, #201e33 70%); }
+  #model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .detail { background: #201e33; border: 2px solid #f2c23055; border-radius: 12px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; touch-action: auto; min-height: 0; font-size: 12px; }
+  .detail > * { flex: none; }
+  .head { display: flex; gap: 8px; align-items: center; }
+  .head b { display: block; font: 700 14px Georgia, serif; }
+  .head small { color: #b9b4c6; }
+  .next { color: #8dff7a; }
+  #screen .act { width: 100%; padding: 7px; font-size: 13px; }
   #screen button.small { font-size: 11px; padding: 4px 8px; background: #5c5360; }
-  .tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .branch { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
-  #screen .branch h4 { margin: 0 0 3px; font-size: 12px; }
-  .branch i { width: 3px; height: 8px; margin: 0 auto; background: #6c6789; }
-  .branch .on + i { background: #5fe070; }
-  #screen .node { background: #25233a; border: 2px solid #4a4666; padding: 4px; min-height: 50px; font-size: 12px; line-height: 1.2; }
-  .node span { display: block; font-weight: 400; font-size: 11px; color: #c9c4d6; }
-  #screen .node:disabled { opacity: 0.5; }
-  #screen .node.ready { border-color: #f2c230; background: #3a3350; }
-  #screen .node.on { opacity: 1; border-color: #5fe070; background: #34503c; }
-  #screen .row.power { grid-template-columns: 40px 1fr auto; align-items: center; }
-  .power i { grid-row: 1 / span 2; width: 38px; height: 38px; padding: 7px; border-radius: 50%; background: var(--hero); border: 2px solid #f4e3b0; }
-  .power svg { width: 100%; height: 100%; display: block; }
-  #screen .row.power b, #screen .row.power span { grid-column: 2; } #screen .row.power em { grid-column: 3; }
-  .sheet aside button { padding: 8px; font-size: 13px; }
-  .team { display: flex; align-items: center; gap: 8px; flex: none; }
-  .team .face { width: 46px; height: 46px; }
-  .shelf { display: flex; align-items: center; gap: 6px; }
-  .shelf .face { width: 30px; height: 30px; }
-  .grid { flex: none; }
-  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
-  .card.hero { align-items: center; text-align: center; }
-  .card.hero .face { width: 92px; height: 92px; }
-  .card.hero p:nth-of-type(1) { flex: 1; }
-  .card.hero button { width: 100%; font-size: 13px; padding: 8px; }
-  .card.hero.on { border-color: #5fe070; }
-  .card.hero.locked { opacity: 0.85; }
-  .card.hero.locked .face { filter: saturate(0.35) brightness(0.75); }
-  #screen button.out { background: #5c5360; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; }
-  #screen .row { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; flex: none; text-align: left; background: #25233a; padding: 7px 11px; font-size: 13px; margin-bottom: 6px; }
-  #screen .grid .row { margin: 0; }
-  .row span { grid-column: 1; font-weight: 400; color: #c9c4d6; } .row em { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; color: #f2c230; }
-  #screen .row:disabled { opacity: 0.55; }
-  #screen .row.on { background: #34503c; opacity: 1; }
+  .bag, .row-tiles { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px; }
+  .split { display: grid; grid-template-columns: 1fr minmax(190px, 34%); grid-template-rows: minmax(0, 1fr); gap: 8px; height: 100%; min-height: 0; flex: 1; }
+  .skillbook { overflow-y: auto; touch-action: auto; min-height: 0; }
+  .skillbook h4 { margin: 0 0 2px; }
+  .skillbook .row-tiles { align-items: center; margin-bottom: 4px; }
+  .shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 10px; }
+  .shelf h4 { display: flex; align-items: center; gap: 4px; margin: 0; min-height: 22px; }
+  .shelf .face { width: 20px; height: 20px; }
+  .loot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .loot .tile { width: 76px; height: 76px; }
+
+  /* Arbre de talents en hexagones. */
+  .tree { display: grid; grid-template-columns: repeat(3, 1fr); min-height: 0; overflow-y: auto; touch-action: auto; }
+  .branch { display: flex; flex-direction: column; align-items: center; }
+  #screen .branch h4 { margin: 0 0 2px; font-size: 12px; }
+  .branch i { width: 6px; height: 12px; flex: none; background: #4a4666; border: 1px solid #0d0c16; }
+  .branch i.lit { background: #ffc83d; box-shadow: 0 0 7px #ffc83d; }
+  #screen .hex { position: relative; flex: none; width: 58px; height: 56px; padding: 0; background: none; border-radius: 0; }
+  .hex span { display: grid; place-items: center; width: 100%; height: 100%; padding: 3px; color: #fff7e0; background: #5b5678; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .hex span svg { grid-area: 1 / 1; z-index: 1; width: 62%; height: 62%; filter: drop-shadow(0 2px 0 #0009); }
+  .hex span::before { content: ''; grid-area: 1 / 1; width: 100%; height: 100%; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: radial-gradient(circle at 50% 30%, #fff6, #0000 65%), linear-gradient(#0000, #0008), var(--c); }
+  .hex em { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); font: 800 11px system-ui, sans-serif; font-style: normal; text-shadow: 0 0 3px #000, 1px 1px 0 #000, -1px -1px 0 #000; z-index: 2; }
+  .hex.learned span { background: #ffc83d; }
+  .hex.learned { filter: drop-shadow(0 0 6px #ffc83daa); }
+  .hex.ready span { background: #fff1b8; }
+  .hex.closed span::before, .hex.closed span svg { filter: grayscale(1) brightness(0.55); }
+  #screen .hex.on { transform: scale(1.12); filter: drop-shadow(0 0 6px #fff); }
+  #credits { bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 10px); background: #0008; font-size: 12px; font-weight: 400; padding: 5px 10px; }
+  #thanks { position: absolute; bottom: calc(var(--sb) + 44px); left: calc(var(--sl) + 10px); background: #000c; border-radius: 10px; padding: 8px 12px; font-size: 12px; }
+  #thanks[hidden] { display: none; }
   h1 { font: 700 30px/1.2 Georgia, serif; color: #f2c230; }
 </style>
 </head>
@@ -144,7 +162,7 @@
     <div id="place"></div>
     <svg><line id="line" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" style="display:none"/></svg>
   </div>
-  <div id="village"><span id="purse"></span><div id="labels"></div><button id="reset">Recommencer</button></div>
+  <div id="village"><span id="purse"></span><div id="labels"></div><button id="reset">Recommencer</button><button id="credits">Crédits</button><p id="thanks" hidden>Modèles 3D : KayKit, par Kay Lousberg (CC0).<br>Icônes : game-icons.net, par Lorc, Delapouite et contributeurs (CC BY 3.0).</p></div>
   <div id="screen" hidden></div>
   <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="pause" aria-label="Pause">II</button></div></div>
   <div class="skills" id="left"></div>

@@ -35,8 +35,12 @@ Chaque classe a son type d'arme : épées pour le gardien, le barbare et la vole
 
 ## Profondeur d'un héros
 
-- Équipement : arme, armure, bijou.
-- Arbre de talents : trois voies de trois talents, un point par niveau (7 points au maximum, donc il faut choisir).
+- Équipement : huit emplacements autour du personnage, quatre raretés, amélioration +1 à +10 (limite selon la forge).
+- Arbre de talents : trois voies en hexagones, rangs 3/3/1, deux points par niveau.
 - Compétences passives : trois par héros, un emplacement au niveau 2 et un second au niveau 5.
 - Compétence principale (bouton en combat) : deux par héros, la seconde au niveau 3.
+- Chaque compétence monte jusqu'au niveau 5 avec de l'or.
 
+## Interface
+
+Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le détail s'affiche à côté quand on touche.
