@@ -82,7 +82,7 @@ function equipmentTab(save: P.Save) {
 
   const bag = save.items.filter(o => P.item(o.id).slot === slot && P.canWear(hero, o.id));
   const shown = bag.find(o => o.uid === picked) ?? worn(slot) ?? bag[0];
-  let card = `<p class="dim">Aucun objet. Va à la forge.</p>`;
+  let card = `<p class="dim">${P.SLOTS[slot]} : aucun objet. Va à la forge.</p>`;
   if (shown) {
     const it = P.item(shown.id), mine = shown.by === hero, max = shown.plus >= P.maxPlus(save);
     const cost = P.enhanceCost(shown);
@@ -90,16 +90,15 @@ function equipmentTab(save: P.Save) {
         <small>${shown.by && !mine ? `porté par ${short[shown.by]}` : P.SLOTS[it.slot]}</small></div></div>
       ${it.power ? `<p class="gold">✦ ${it.power}</p>` : ''}
       <p>${P.describe(P.itemMods(shown.id, shown.plus))}</p>
-      ${max ? '' : `<p class="next">+${shown.plus + 1} : ${P.describe(P.itemMods(shown.id, shown.plus + 1))}</p>`}
-      ${action(mine ? 'Retirer' : 'Équiper', `data-equip="${shown.uid}"`)}
-      ${action(max ? `+${shown.plus} : maximum` : `Améliorer · ${cost} or`, `data-enhance="${shown.uid}"`, max || save.gold < cost)}`;
+      <div class="actions">${action(mine ? 'Retirer' : 'Équiper', `data-equip="${shown.uid}"`)}
+      ${action(max ? `+${shown.plus} max` : `+${shown.plus + 1} · ${cost} or`, `data-enhance="${shown.uid}"`, max || save.gold < cost)}</div>`;
   }
-  const others = bag.map(o => itemTile(o, `data-pick="${o.uid}"`, `big ${o === shown ? 'on' : ''} ${o.by === hero ? 'worn' : ''}`, true)).join('');
+  const others = bag.map(o => itemTile(o, `data-pick="${o.uid}"`, `${o === shown ? 'on' : ''} ${o.by === hero ? 'worn' : ''}`)).join('');
   const st = P.runFor(save, 0).stats[hero];
   return `<div class="doll">${column(LEFT)}
     <div class="stand"><div id="model"></div><p>${svg('vigueur')}${st.hp}${svg('brute')}${st.damage}${st.heal ? `${svg('grace')}${st.heal}` : ''}</p></div>
     ${column(RIGHT)}
-    <div class="detail"><h4>${P.SLOTS[slot]}</h4><div class="bag">${others}</div>${card}</div></div>`;
+    <div class="detail">${bag.length > 1 ? `<div class="bag">${others}</div>` : ''}${card}</div></div>`;
 }
 
 function treeTab(save: P.Save) {
@@ -124,8 +123,8 @@ function treeTab(save: P.Save) {
       ${rank < max ? `<p class="next">Rang ${rank + 1} : ${effect(rank + 1)}</p>` : ''}
       ${blocked ? `<p class="dim">Demande ${above!.name} au rang ${P.maxRank(i - 1)}.</p>` : ''}
       ${action(rank >= max ? 'Rang maximum' : 'Apprendre · 1 point', `data-learn="${n.id}"`, !P.canLearn(save, hero, n.id))}
-      <p class="dim">${points} point${points > 1 ? 's' : ''} à placer</p>
-      ${save.talents[hero].length ? '<button class="small" data-reset="1">Tout redistribuer</button>' : ''}</div></div>`;
+      <div class="foot"><span class="dim">${points} point${points > 1 ? 's' : ''} libre${points > 1 ? 's' : ''}</span>
+      ${save.talents[hero].length ? '<button class="small" data-reset="1">Réinitialiser</button>' : ''}</div></div></div>`;
 }
 
 const UNITS: Record<string, string> = { provocation: 's', bouclier: 's', cri: 's', lumiere: 'de soin', renaissance: 'de soin' };
@@ -136,11 +135,10 @@ function skillsTab(save: P.Save) {
   const chosen = skill && [...actives, ...passives].some(x => x.id === skill) ? skill : save.active[hero];
   const card = (id: string, cls: string) => {
     const open = P.skillUnlocked(save, hero, id);
+    const on = save.active[hero] === id || worn.includes(id);
     return tile(id, color, open ? `${P.skillLevel(save, id)}` : '', `data-skill="${id}"`,
-      `${cls} ${id === chosen ? 'on' : ''} ${open ? '' : 'closed'}`);
+      `big ${cls} ${id === chosen ? 'on' : ''} ${on ? 'worn' : ''} ${open ? '' : 'closed'}`);
   };
-  const equipped = [card(save.active[hero], 'big round'),
-    ...[0, 1].map(i => worn[i] ? card(worn[i], '') : tile(i < slots ? 'up' : 'lock', '#46425f', i < slots ? '' : `niv.${P.PASSIVE_LEVELS[i]}`, '', 'empty'))].join('');
 
   const active = actives.find(a => a.id === chosen), passive = passives.find(p => p.id === chosen);
   const lvl = P.skillLevel(save, chosen), open = P.skillUnlocked(save, hero, chosen), max = lvl >= P.MAX_SKILL;
@@ -153,17 +151,15 @@ function skillsTab(save: P.Save) {
     : action(equippedNow ? 'Retirer' : worn.length < slots ? 'Équiper' : 'Emplacements pleins', `data-passive="${chosen}"`, !equippedNow && worn.length >= slots);
   const cost = P.skillCost(save, chosen);
   return `<div class="split"><div class="skillbook">
-      <h4>Équipées <small class="dim">le gros bouton s’active en combat</small></h4><div class="row-tiles">${equipped}</div>
-      <h4>Principales</h4><div class="row-tiles">${actives.map(a => card(a.id, 'round')).join('')}</div>
+      <h4>Gros bouton <small class="dim">en combat</small></h4><div class="row-tiles">${actives.map(a => card(a.id, 'round')).join('')}</div>
       <h4>Passives <small class="dim">${worn.length}/${slots}</small></h4><div class="row-tiles">${passives.map(p => card(p.id, '')).join('')}</div>
     </div>
     <div class="detail"><div class="head">${tile(chosen, color, '', '', active ? 'round' : '')}<div><b>${(active ?? passive)!.name}</b>
         <small>${active ? `Principale · ${active.cooldown} s` : 'Passive'} · niveau ${lvl}</small></div></div>
       ${active ? `<p>${active.help}</p>` : ''}
-      <p>${effect(lvl)}</p>
-      ${max ? '' : `<p class="next">Niveau ${lvl + 1} : ${effect(lvl + 1)}</p>`}
-      ${open ? equip : `<p class="dim">Disponible au niveau ${active ? ALT_LEVEL : P.PASSIVE_LEVELS[0]}.</p>`}
-      ${open ? action(max ? 'Niveau maximum' : `Améliorer · ${cost} or`, `data-upskill="${chosen}"`, max || save.gold < cost) : ''}</div></div>`;
+      <p>${effect(lvl)}${max || effect(lvl + 1) === effect(lvl) ? '' : ` <span class="next">→ ${effect(lvl + 1)}</span>`}</p>
+      ${open ? '' : `<p class="dim">Disponible au niveau ${active ? ALT_LEVEL : P.PASSIVE_LEVELS[0]}.</p>`}
+      <div class="actions">${open ? equip + action(max ? 'Niveau max' : `Niv. ${lvl + 1} · ${cost} or`, `data-upskill="${chosen}"`, max || save.gold < cost) : ''}</div></div></div>`;
 }
 
 export function showHeroes(save: P.Save, actions: Actions) {
@@ -175,18 +171,19 @@ export function showHeroes(save: P.Save, actions: Actions) {
       ${face(h)}<small>${has ? short[h] : '🔒'}</small>${has && pending(save, h) ? '<u></u>' : ''}</button>`;
   }).join('');
 
-  const tabs = ([['equipement', 'Équipement'], ['arbre', 'Talents'], ['competences', 'Compétences']] as [Tab, string][])
-    .map(([id, label]) => `<button class="${id === tab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('');
+  const tabs = ([['equipement', 'Équip.', 'torse'], ['arbre', 'Talents', 'etoile'], ['competences', 'Sorts', 'epee']] as [Tab, string, string][])
+    .map(([id, label, glyph]) => `<button class="${id === tab ? 'on' : ''}" data-tab="${id}">${svg(glyph)}<span>${label}</span></button>`).join('');
   const panel = owned
-    ? `<div class="subtabs"><span><b>${STATS[hero].name}</b><small>${origin(hero)} · Niv. ${level}${next ? ` · ${save.xp - previous}/${next - previous} XP` : ''}</small></span>${tabs}</div>
-       <div class="lists">${tab === 'equipement' ? equipmentTab(save) : tab === 'arbre' ? treeTab(save) : skillsTab(save)}</div>`
-    : `<div class="split"><div class="stand"><div id="model"></div></div>
-        <div class="lists"><h4>${STATS[hero].name}</h4><p class="gold">${origin(hero)}</p><p>${P.ROLES[hero]}</p><p>${racial(hero)}</p>
+    ? `<div class="sheet"><div class="rail">${tabs}</div>
+       <div class="lists">${tab === 'equipement' ? equipmentTab(save) : tab === 'arbre' ? treeTab(save) : skillsTab(save)}</div></div>`
+    : `<div class="split recruit"><div class="stand"><div id="model"></div></div>
+        <div class="detail"><p class="gold">${P.ROLES[hero]}</p><p>${racial(hero)}</p>
           <div class="row-tiles">${ACTIVES[hero].map(a => tile(a.id, ICONS[hero].color, '', '', 'round')).join('')}${P.PASSIVES[hero].map(p => tile(p.id, ICONS[hero].color)).join('')}</div>
-          <p class="dim">Il te faut ${P.RECRUITS[hero]!.gold} or et le niveau ${P.RECRUITS[hero]!.level}.</p>
-          ${action(recruitLabel(save, hero), `data-recruit="${hero}"`, !P.canRecruit(save, hero))}</div></div>`;
+          <div class="actions">${action(recruitLabel(save, hero), `data-recruit="${hero}"`, !P.canRecruit(save, hero))}</div></div></div>`;
+  const xp = owned && next ? ` · ${save.xp - previous}/${next - previous} XP` : '';
+  const title = `${short[hero]}<small>${origin(hero)} · Niv. ${level}${xp}</small>`;
 
-  open('Armée', panel, actions, (key, value) => {
+  open(title, panel, actions, (key, value) => {
     if (key === 'hero') { hero = value as HeroKind; picked = null; talent = ''; skill = ''; }
     if (key === 'tab') tab = value as Tab;
     if (key === 'slot') { slot = value as P.Slot; picked = null; }
@@ -208,23 +205,21 @@ export function showHeroes(save: P.Save, actions: Actions) {
   if (holder) preview.show(holder, hero);
 }
 
+let guest: HeroKind = 'gardien';
+
 export function showTavern(save: P.Save, actions: Actions) {
-  const cards = P.HEROES.map(h => {
-    const owned = save.recruited.includes(h), inParty = save.party.includes(h);
-    let button: string;
-    if (!owned) {
-      button = `<button data-recruit="${h}" ${P.canRecruit(save, h) ? '' : 'disabled'}>${recruitLabel(save, h)}</button>`;
-    } else if (inParty) {
-      button = `<button class="out" data-toggle="${h}" ${save.party.length > 1 ? '' : 'disabled'}>Retirer du groupe</button>`;
-    } else {
-      button = `<button data-toggle="${h}" ${save.party.length < 4 ? '' : 'disabled'}>${save.party.length < 4 ? 'Ajouter au groupe' : 'Groupe complet'}</button>`;
-    }
-    return `<article class="card hero ${owned ? '' : 'locked'} ${inParty ? 'on' : ''}">
-      ${face(h)}<h3>${STATS[h].name}</h3><p><b>${origin(h)}</b></p><p class="dim">${P.ROLES[h]}</p><p class="dim">${racial(h)}</p>
-      <p class="dim">${P.activeOf(save, h).name}${owned ? '' : ' · à débloquer'}</p>${button}</article>`;
-  }).join('');
-  open('Taverne', `<p><b>${save.gold} or</b> · Groupe ${save.party.length}/4</p><div class="roster">${cards}</div>`,
+  const h = guest, owned = save.recruited.includes(h), inParty = save.party.includes(h);
+  const faces = P.HEROES.map(x => `<button class="seat ${x === h ? 'on' : ''} ${save.recruited.includes(x) ? '' : 'locked'}" data-guest="${x}">${face(x)}<small>${short[x]}</small>${save.party.includes(x) ? '<u>✔</u>' : ''}</button>`).join('');
+  const button = !owned
+    ? action(recruitLabel(save, h), `data-recruit="${h}"`, !P.canRecruit(save, h))
+    : inParty ? action('Retirer du groupe', `data-toggle="${h}"`, save.party.length <= 1)
+      : action(save.party.length < 4 ? 'Ajouter au groupe' : 'Groupe complet', `data-toggle="${h}"`, save.party.length >= 4);
+  open(`Taverne<small>${save.gold} or · Groupe ${save.party.length}/4</small>`, `<div class="split tavern"><div class="seats">${faces}</div>
+    <div class="detail"><div class="head">${face(h)}<div><b>${STATS[h].name}</b><small>${origin(h)}</small></div></div>
+      <p>${P.ROLES[h]}</p><p class="gold">${racial(h)}</p><p>✦ ${P.activeOf(save, h).name}</p>
+      <div class="actions">${button}</div></div></div>`,
     actions, (key, value) => {
+      if (key === 'guest') guest = value as HeroKind;
       if (key === 'recruit') P.recruit(save, value as HeroKind);
       if (key === 'toggle') P.toggleParty(save, value as HeroKind);
       actions.changed();
@@ -239,21 +234,18 @@ export function showCommanders(save: P.Save, actions: Actions) {
   const shown = commander(chief ?? save.commander);
   const owned = save.commanders.includes(shown.id), leading = save.commander === shown.id, level = P.heroLevel(save);
   const portrait = (id: CommanderId, color: string) => `<img class="face" style="--hero:${color}" src="${preview.portrait(id)}" alt="${commander(id).name}">`;
-  const list = COMMANDERS.map(c => {
-    const has = save.commanders.includes(c.id);
-    return `<button class="chief ${c.id === shown.id ? 'on' : ''} ${has ? '' : 'locked'}" data-chief="${c.id}">${portrait(c.id, c.color)}<small>${has ? c.name.split(' ')[0] === 'Reine' ? 'Aldara' : c.name.split(' ')[0] : '🔒'}</small>${save.commander === c.id ? '<u>✔</u>' : ''}</button>`;
-  }).join('');
+  const list = COMMANDERS.map(c => `<button class="tab ${c.id === shown.id ? 'on' : ''} ${save.commanders.includes(c.id) ? '' : 'locked'}" data-chief="${c.id}">${portrait(c.id, c.color)}<small>${save.commanders.includes(c.id) ? RACE_NAMES[c.race] : '🔒'}</small></button>`).join('');
   const doctrine = shown.choices.map(x => `<button class="row ${save.doctrine[shown.id] === x.id ? 'on' : ''}" data-doctrine="${x.id}" ${owned && level >= CHOICE_LEVEL ? '' : 'disabled'}><b>${x.name}</b><span>${x.text}</span></button>`).join('');
   const button = leading ? '<p class="ok">Commande l’armée ✔</p>'
     : owned ? `<button class="act green" data-lead="${shown.id}">Mener l’armée</button>`
     : `<button class="act" data-rally="${shown.id}" ${P.canRally(save, shown.id) ? '' : 'disabled'}>${P.playerLevel(save) < shown.level ? `Niveau ${shown.level} requis` : `Rallier · ${shown.gold} or`}</button>`;
-  open('Héros', `<div class="chiefs">${list}</div>
-    <div class="split command">
-      <div class="detail"><div class="head">${portrait(shown.id, shown.color)}<div><b>${shown.name}</b><small>${shown.title} · ${RACE_NAMES[shown.race]}</small></div></div>
-        <div class="ultimate">${tile(shown.ult.id, shown.color, '', '', 'big round')}<div><b>Ultime · ${shown.ult.name}</b><span>${shown.ult.text}</span></div></div>
-        ${button}<p class="dim">${save.gold} or</p></div>
-      <div class="detail"><h4>Passif d’armée</h4><p><b>${shown.passive.name}</b> · ${shown.passive.text}</p>
-        <h4>Doctrine au choix ${level < CHOICE_LEVEL ? `(niveau ${CHOICE_LEVEL})` : ''}</h4>${doctrine}</div></div>`,
+  open(`Héros<small>${save.gold} or</small>`, `<div class="command">
+      <div class="stand"><div id="model"></div></div>
+      <div class="detail"><div><b class="name">${shown.name}</b><small>${shown.title}</small></div>
+        <div class="ultimate">${tile(shown.ult.id, shown.color, '', '', 'big round')}<div><b>${shown.ult.name}</b><span>${shown.ult.text}</span></div></div>
+        <p><b>${shown.passive.name}</b> · ${shown.passive.text}</p>
+        <div class="actions">${button}</div></div>
+      <div class="doctrine"><h4>Doctrine ${level < CHOICE_LEVEL ? `· niv. ${CHOICE_LEVEL}` : ''}</h4>${doctrine}</div></div>`,
     actions, (key, value) => {
       if (key === 'chief') chief = value as CommanderId;
       if (key === 'rally') P.rally(save, value as CommanderId);
@@ -261,38 +253,47 @@ export function showCommanders(save: P.Save, actions: Actions) {
       if (key === 'doctrine') P.chooseDoctrine(save, shown.id, value);
       actions.changed();
       showCommanders(save, actions);
-    });
+    }, 'Retour', `<nav>${list}</nav>`);
+  const holder = document.getElementById('model');
+  if (holder) preview.show(holder, shown.id);
 }
+
+type Shelf = 'arme' | 'casque' | 'torse' | 'gants' | 'ceinture' | 'bottes' | 'bijoux';
+const SHELVES: Shelf[] = ['arme', 'casque', 'torse', 'gants', 'ceinture', 'bottes', 'bijoux'];
+let aisle: Shelf = 'arme';
 
 export function showForge(save: P.Save, actions: Actions) {
   const next = P.FORGE_UPGRADES.find(u => u.level === save.forge + 1);
-  const shelf = (title: string, list: P.Item[]) => `<div class="shelf"><h4>${title}</h4><div class="row-tiles">${list.filter(i => i.cost).map(i =>
-    tile(i.glyph, RARITY[i.tier - 1], '', `data-plan="${i.id}" aria-label="${i.name}"`, `${i.id === blueprint ? 'on' : ''} ${i.forge! > save.forge ? 'closed' : ''}`)).join('')}</div></div>`;
-  const shelves = (Object.keys(P.FAMILIES) as P.Family[]).map(f =>
-    shelf(`${P.FAMILIES[f].label} ${P.FAMILIES[f].users.filter(c => save.recruited.some(h => CLASS[h] === c)).map(c => face(save.recruited.find(h => CLASS[h] === c)!)).join('')}`, P.ITEMS.filter(i => i.family === f))).join('')
-    + (Object.keys(P.SLOTS) as P.Slot[]).filter(s => !['arme', 'amulette', 'anneau'].includes(s)).map(s => shelf(P.SLOTS[s], P.ITEMS.filter(i => i.slot === s))).join('')
-    + P.RACES.map(r => shelf(`Bijoux · ${RACE_NAMES[r]}`, P.ITEMS.filter(i => i.race === r))).join('');
+  const goods = (list: P.Item[]) => list.filter(i => i.cost).map(i =>
+    tile(i.glyph, RARITY[i.tier - 1], '', `data-plan="${i.id}" aria-label="${i.name}"`, `${i.id === blueprint ? 'on' : ''} ${i.forge! > save.forge ? 'closed' : ''}`)).join('');
+  const shelf = (title: string, list: P.Item[]) => `<div class="shelf"><h4>${title}</h4><div class="row-tiles">${goods(list)}</div></div>`;
+  const inAisle = (i: P.Item) => (aisle === 'bijoux' ? i.slot === 'anneau' || i.slot === 'amulette' : i.slot === aisle);
+  const shelves = aisle === 'arme'
+    ? (Object.keys(P.FAMILIES) as P.Family[]).map(f => shelf(P.FAMILIES[f].label, P.ITEMS.filter(i => i.family === f))).join('')
+    : aisle === 'bijoux' ? P.RACES.map(r => shelf(RACE_NAMES[r], P.ITEMS.filter(i => i.race === r))).join('')
+    : `<div class="row-tiles wares">${goods(P.ITEMS.filter(inAisle))}</div>`;
 
-  const it = P.item(blueprint), locked = it.forge! > save.forge;
+  const it = inAisle(P.item(blueprint)) ? P.item(blueprint) : P.ITEMS.find(i => i.cost && inAisle(i))!;
+  const locked = it.forge! > save.forge;
   const count = save.items.filter(o => o.id === it.id).length;
   const upgrade = next
-    ? action(P.playerLevel(save) < next.player ? `Forge ${next.level} : niveau ${next.player}` : `Forge ${next.level} · ${next.cost} or`,
+    ? action(P.playerLevel(save) < next.player ? `Forge ${next.level} : niv. ${next.player}` : `Forge ${next.level} · ${next.cost} or`,
       'data-upgrade="1"', save.gold < next.cost || P.playerLevel(save) < next.player)
-    : '<p class="dim">Forge au maximum.</p>';
-  open(`Forge · niveau ${save.forge}`, `<div class="split"><div class="lists"><div class="shelves">${shelves}</div></div>
-    <div class="detail"><p class="gold">${save.gold} or</p>
-      <div class="head">${tile(it.glyph, RARITY[it.tier - 1])}<div><b style="color:${RARITY[it.tier - 1]}">${it.name}</b>
+    : '';
+  const icons = SHELVES.map(a => `<button class="tab cat ${a === aisle ? 'on' : ''}" data-aisle="${a}" aria-label="${a}">${svg(a === 'arme' ? 'epee' : a === 'bijoux' ? 'anneau' : a)}</button>`).join('');
+  open(`Forge ${save.forge}<small>${save.gold} or</small>`, `<div class="split forge"><div class="lists">${shelves}</div>
+    <div class="detail"><div class="head">${tile(it.glyph, RARITY[it.tier - 1])}<div><b style="color:${RARITY[it.tier - 1]}">${it.name}</b>
         <small>${P.SLOTS[it.slot]}${count ? ` · tu en as ${count}` : ''}</small></div></div>
       <p>${P.describe(it.mods)}</p>
-      ${action(locked ? `Forge niveau ${it.forge}` : `Fabriquer · ${it.cost} or`, `data-craft="${it.id}"`, locked || save.gold < it.cost!)}
-      <p class="dim">Objets améliorables jusqu’à +${P.maxPlus(save)}.</p>${upgrade}</div></div>`,
+      <div class="actions column">${action(locked ? `Forge niveau ${it.forge}` : `Fabriquer · ${it.cost} or`, `data-craft="${it.id}"`, locked || save.gold < it.cost!)}${upgrade}</div></div></div>`,
     actions, (key, value) => {
+      if (key === 'aisle') aisle = value as Shelf;
       if (key === 'plan') blueprint = value;
       if (key === 'craft') P.craft(save, value);
       if (key === 'upgrade') P.upgradeForge(save);
       actions.changed();
       showForge(save, actions);
-    });
+    }, 'Retour', `<nav>${icons}</nav>`);
 }
 
 export function showQuests(save: P.Save, actions: Actions) {
@@ -303,10 +304,10 @@ export function showQuests(save: P.Save, actions: Actions) {
       : P.canClaim(save, q) ? `<button class="act green" data-claim="${q.id}">Obtenir</button>`
       : `<button class="act" data-goto="${q.go}">Y aller</button>`;
     return `<article class="quest ${claimed ? 'done' : ''}">${tile(q.glyph, '#3f5f96')}
-      <div><b>${q.name}</b><small>${q.text}</small><span class="gauge"><i style="width:${(done / q.goal) * 100}%"></i><em>${done}/${q.goal}</em></span></div>
+      <div><b>${q.name}<small> · ${q.text}</small></b><span class="gauge"><i style="width:${(done / q.goal) * 100}%"></i><em>${done}/${q.goal}</em></span></div>
       <strong>${q.gold}${svg('piece')}</strong>${button}</article>`;
   }).join('');
-  open('Quêtes quotidiennes', `<p class="dim">Nouvelles quêtes dans ${hours} h · ${save.gold} or</p>${rows}`, actions, (key, value) => {
+  open(`Quêtes<small>nouvelles dans ${hours} h · ${save.gold} or</small>`, rows, actions, (key, value) => {
     if (key === 'goto') return actions.go(value as P.Quest['go']);
     P.claimQuest(save, value);
     actions.changed();
@@ -315,14 +316,21 @@ export function showQuests(save: P.Save, actions: Actions) {
 }
 
 // Les légendaires d'un chapitre : ce qu'on a déjà et ce qu'il reste à arracher au boss.
+let trophy = '';
+
 export function showLegends(save: P.Save, chapter: number, actions: Actions) {
-  const rows = P.legendsOf(chapter).map(it => {
-    const has = P.owns(save, it.id);
-    return `<article class="quest legend ${has ? '' : 'missing'}">${tile(it.glyph, RARITY[3])}
-      <div><b>${it.name}</b><small>${it.cls ? CLASS_NAMES[it.cls] : RACE_NAMES[it.race!]} · ${P.SLOTS[it.slot]} · ✦ ${it.power}</small><small>${P.describe(it.mods)}</small></div>
-      <span class="ok">${has ? 'Obtenu ✓' : 'À trouver'}</span></article>`;
-  }).join('');
-  open(`Butin du chapitre ${chapter + 1}`, `<p class="dim">Chaque victoire contre le boss (niveau 5) livre un légendaire manquant.</p>${rows}`, actions, () => {});
+  const all = P.legendsOf(chapter);
+  const it = all.find(x => x.id === trophy) ?? all.find(x => P.owns(save, x.id)) ?? all[0];
+  const has = P.owns(save, it.id);
+  const tiles = all.map(x => tile(x.glyph, RARITY[3], '', `data-trophy="${x.id}" aria-label="${x.name}"`, `big ${x === it ? 'on' : ''} ${P.owns(save, x.id) ? 'worn' : 'closed'}`)).join('');
+  open(`Butin ${chapter + 1}<small>bats le boss pour en gagner un</small>`, `<div class="split legends"><div class="lists"><div class="row-tiles">${tiles}</div></div>
+    <div class="detail"><div class="head">${tile(it.glyph, RARITY[3])}<div><b>${it.name}</b><small>${it.cls ? CLASS_NAMES[it.cls] : RACE_NAMES[it.race!]} · ${P.SLOTS[it.slot]}</small></div></div>
+      <p class="gold">✦ ${it.power}</p><p>${P.describe(it.mods)}</p><p class="ok">${has ? 'Obtenu ✓' : 'À trouver'}</p></div></div>`,
+    actions, (key, value) => {
+      if (key !== 'trophy') return;
+      trophy = value;
+      showLegends(save, chapter, actions);
+    });
 }
 
 // Le butin se découvre un lot à la fois ; « Tout obtenir » saute au récapitulatif.

@@ -81,3 +81,8 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - L'armée compte quatre combattants ; un héros, qui n'est pas sur le terrain, la commande.
 - Il apporte un passif à toute l'armée, une doctrine au choix (niveau 3) et un ultime à déclencher quand sa jauge est pleine.
 - Cinq héros, un par race, à rallier avec le niveau et l'or.
+
+## Ergonomie
+
+- Aucun écran ne doit demander de défiler à 740 × 300 (iPhone à l’horizontale, barres du navigateur comprises).
+- Peu de texte : des onglets en icônes et une fiche à droite.

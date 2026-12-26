@@ -309,6 +309,94 @@
   #screen .command .row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 5px; }
   #screen .command .row.on { outline: 3px solid #2e9a22; }
   #screen .nav { width: 52px; }
+
+  /* ---- Ergonomie : chaque écran tient sans défiler, même avec les barres du navigateur (~300 px). ---- */
+  #screen { padding: calc(var(--st) + 4px) calc(var(--sr) + 10px) calc(var(--sb) + 4px) calc(var(--sl) + 10px); }
+  #screen header { flex: none; min-height: 42px; margin-bottom: 5px; padding-bottom: 5px; border-bottom-width: 2px; }
+  #screen h2 { font-size: 19px; line-height: 1.1; white-space: nowrap; }
+  #screen h2 small { display: block; font-size: 11px; color: #cfe0ff; text-shadow: none; }
+  #screen header [data-close] { padding: 4px 12px; }
+  #screen header nav { gap: 3px; }
+  #screen nav .tab { flex: 0 1 52px; padding: 1px 2px; }
+  #screen nav .tab.cat { height: 36px; flex-basis: 46px; justify-content: center; }
+  .tab.cat svg { width: 25px; height: 25px; }
+  #screen .body { padding-bottom: 0; gap: 4px; overflow: hidden; }
+  #screen h4 { margin: 0 0 2px; font-size: 13px; }
+  .detail { font-size: 13px; line-height: 1.25; gap: 4px; padding: 6px 9px; }
+  .head b { font-size: 15px; line-height: 1.1; }
+  .actions { display: flex; gap: 6px; margin-top: auto; padding-bottom: 3px; }
+  .actions.column { flex-direction: column; }
+  .actions > * { flex: 1; }
+  #screen .actions .act { padding: 6px 4px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+  .split { grid-template-columns: 1fr minmax(210px, 37%); }
+
+  .sheet { display: flex; gap: 6px; flex: 1; min-height: 0; }
+  .sheet > .lists { display: flex; flex-direction: column; overflow: hidden; }
+  .rail { flex: none; display: flex; flex-direction: column; gap: 5px; width: 50px; }
+  #screen .rail button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; font-size: 10px; background: linear-gradient(#4a6fa8, #2c4672); }
+  #screen .rail button.on { background: linear-gradient(#fff0cb, #e5c48a); color: #4a2a12; text-shadow: none; }
+  .rail svg { width: 26px; height: 26px; }
+
+  .doll { grid-template-columns: 46px minmax(80px, 1fr) 46px minmax(210px, 37%); min-height: 0; }
+  .doll .tile { width: 42px; height: 42px; }
+  .doll .detail .head .tile { width: 36px; height: 36px; }
+  .bag { flex-wrap: nowrap !important; overflow-x: auto; touch-action: auto; padding: 4px 3px; gap: 7px; }
+  .stand p { font-size: 12px; }
+  #model { min-height: 0; }
+
+  .tree { overflow: hidden; }
+  .branch i { height: min(8px, 2cqh); }
+  #screen .hex { border: 0; box-shadow: none; background: none; width: 52px; height: min(50px, 15cqh); }
+  #screen .branch h4 { font-size: 11px; }
+
+  .skillbook { overflow: hidden; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; }
+  .skillbook .row-tiles { justify-content: center; gap: 14px; margin: 0; }
+
+  .recruit, .legends { grid-template-columns: 1fr minmax(260px, 50%); }
+  .recruit .row-tiles { gap: 6px; }
+
+  .seats { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 5px; min-height: 0; }
+  #screen .seat { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 3px; min-height: 0; font-size: 11px; background: linear-gradient(#4a6fa8, #2c4672); }
+  #screen .seat.on { border-color: #ffd23f; background: linear-gradient(#fff0cb, #e5c48a); color: #4a2a12; text-shadow: none; }
+  .seat .face { width: 38px; height: 38px; flex: none; }
+  .seat.locked .face { filter: saturate(0.3) brightness(0.7); }
+  .seat u { position: absolute; top: -3px; right: -2px; width: 17px; height: 17px; border-radius: 50%; background: #2e9a22; font-size: 11px; text-decoration: none; color: #fff; }
+  .tavern .face { flex: none; } .tavern .head .face { width: 44px; height: 44px; }
+
+  .command { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(230px, 40%) minmax(150px, 26%); grid-template-rows: minmax(0, 1fr); gap: 8px; flex: 1; min-height: 0; }
+  .command .name { font-size: 17px; display: block; }
+  .command .ok { color: #2c7d14; text-align: center; }
+  .ultimate span { font-size: 12px; }
+  .doctrine { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  #screen .doctrine .row { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 3px 6px; font-size: 13px; }
+  #screen .doctrine .row.on { outline: 3px solid #5fe070; }
+
+  .forge .lists { overflow: hidden; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .forge .shelf { display: flex; align-items: center; gap: 8px; }
+  .forge .shelf h4 { width: 78px; flex: none; min-height: 0; margin: 0; }
+  .forge .tile { width: min(42px, 13cqh); height: min(42px, 13cqh); }
+  .forge .row-tiles { gap: 7px; padding: 2px; }
+  .forge .wares { justify-content: center; gap: 14px; } .forge .wares .tile { width: 58px; height: 58px; }
+  .forge .head .tile { width: 42px; height: 42px; }
+  .legends .lists { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .legends .row-tiles { justify-content: center; gap: 10px; }
+
+  #screen .quest { flex: 1; min-height: 0; max-height: 54px; padding: 2px 8px; gap: 8px; }
+  .quest .tile { width: 34px; height: 34px; }
+  .quest b { font-size: 13px; } .quest b small { display: inline; font-size: 11px; }
+  #screen .quest .act { padding: 4px; }
+
+  .centre { gap: 5px; }
+  .stars i { width: min(42px, 11cqh); height: min(42px, 11cqh); }
+  .reveal { gap: min(8px, 1.6cqh); }
+  .reveal .tile.huge { width: min(110px, 30cqh); height: min(110px, 30cqh); }
+  .value { font-size: min(30px, 8cqh); }
+  .note { font-size: 13px; }
+  #cards button { padding: 8px; }
+  #panel > div { gap: 7px; }
+  #app { container-type: size; }
+  #panel { z-index: 4; }
 </style>
 </head>
 <body>

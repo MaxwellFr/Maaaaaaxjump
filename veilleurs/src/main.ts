@@ -65,6 +65,7 @@ function layout() {
   app.style.width = `${rotated ? innerHeight : innerWidth}px`;
   app.style.height = `${rotated ? innerWidth : innerHeight}px`;
   app.style.transform = rotated ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+  $('screen').style.zoom = `${Math.min(1, (rotated ? innerWidth : innerHeight) / 300)}`;
   view?.resize();
   village?.resize();
   world?.resize();
