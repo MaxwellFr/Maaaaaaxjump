@@ -1,4 +1,4 @@
-import { ACTIVES, ARENA, BOSS_LEVEL, DEFAULT_PARTY, DUNGEONS, LEVELS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
+import { ACTIVES, ARENA, BOSS_LEVEL, CLASS, effectOf, DEFAULT_PARTY, DUNGEONS, LEVELS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
 import type { HeroKind, Kind, Stats } from './config.ts';
 import { boonById, offer } from './boons.ts';
 
@@ -24,7 +24,7 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt' | 'burst'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 11;
+export const VERSION = 12;
 
 // Effets passifs d'un héros, apportés par ses talents, passives et objets.
 export interface Perks {
@@ -99,6 +99,7 @@ export interface State extends Run {
   taunt: number;
   shield: number;     // groupe protégé
   rally: number;      // groupe enragé
+  bloom: number;      // groupe en train de régénérer
   slamTimer: number;
   slam: { x: number; z: number; t: number } | null;
   status: 'playing' | 'won' | 'lost';
@@ -154,6 +155,7 @@ function advance(s: State) {
   s.taunt = 0;
   s.shield = 0;
   s.rally = 0;
+  s.bloom = 0;
   s.slam = null;
   s.from = {};
   for (const h of heroes) {
@@ -171,7 +173,7 @@ function advance(s: State) {
 }
 
 export function createState(run: Run = baseRun(), seed = 1): State {
-  const s: State = { ...run, seed, offer: [], boons: [], time: 0, downs: 0, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+  const s: State = { ...run, seed, offer: [], boons: [], time: 0, downs: 0, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, bloom: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
   for (const [kind, x, z] of places(s)) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
@@ -205,13 +207,13 @@ export function order(s: State, heroId: number, o: Order) {
 export function useSkill(s: State, kind: HeroKind): boolean {
   const hero = s.units.find(u => u.kind === kind && alive(u));
   if (!hero || hero.skill > 0 || s.status !== 'playing' || s.phase !== 'fight') return false;
-  const id = s.actives[kind], power = s.power[kind].skill;
+  const id = effectOf(kind, s.actives[kind]), power = s.power[kind].skill;
   const foes = s.units.filter(u => !u.hero && alive(u));
   const party = s.units.filter(u => u.hero);
   const near = foes.filter(f => dist(hero, f) <= 2.8 + s.stats[f.kind].radius);
   // Ne pas gaspiller un sort quand il n’a aucun effet.
-  if (!['provocation', 'bouclier', 'lumiere', 'renaissance'].includes(id) && !foes.length) return false;
-  if (id === 'tourbillon' && !near.length) return false;
+  if (!['provocation', 'bouclier', 'lumiere', 'renaissance', 'germes'].includes(id) && !foes.length) return false;
+  if (['tourbillon', 'seisme', 'jugement'].includes(id) && !near.length) return false;
   const o = hero.order;
   const chosen = o?.type === 'target' ? foes.find(f => f.id === o.id) : undefined;
   hero.skill = s.power[kind].cooldown;
@@ -240,6 +242,19 @@ export function useSkill(s: State, kind: HeroKind): boolean {
   if (id === 'tourbillon') {
     for (const f of near) hurt(s, f, power, hero);
     s.fx.push({ type: 'fire', x: hero.x, z: hero.z });
+  }
+  if (id === 'jugement') {
+    for (const f of near) { hurt(s, f, power, hero); glow(f, 0xffe08a); }
+    for (const h of party.filter(alive)) heal(s, h, power * 0.4);
+  }
+  if (id === 'germes') { s.bloom = power; party.filter(alive).forEach(h => glow(h, 0x7dff6a)); }
+  if (id === 'drain') {
+    for (const f of foes) { hurt(s, f, power, hero); glow(f, 0x6affd0); }
+    for (const h of party.filter(alive)) heal(s, h, power * 0.6);
+  }
+  if (id === 'seisme') {
+    for (const f of near) { hurt(s, f, power, hero); stun(f, 3); }
+    s.fx.push({ type: 'slam', x: hero.x, z: hero.z });
   }
   if (id === 'cri') { s.rally = power; party.filter(alive).forEach(h => glow(h, 0xff7a3d)); }
   if (id === 'ombre') {
@@ -382,8 +397,8 @@ function heroStep(s: State, u: Unit, dt: number) {
 
 function enemyStep(s: State, u: Unit, dt: number) {
   const heroes = s.units.filter(h => h.hero && alive(h));
-  const guard = heroes.find(h => h.kind === 'gardien');
-  const healer = heroes.find(h => h.kind === 'pretresse');
+  const guard = heroes.find(h => CLASS[h.kind as HeroKind] === 'gardien');
+  const healer = heroes.find(h => CLASS[h.kind as HeroKind] === 'pretresse');
   // Les squelettes foncent sur la prêtresse : au gardien de la protéger.
   const target = (s.taunt > 0 && guard) || (u.kind === 'squelette' && healer) || nearest(u, heroes);
   if (target) engage(s, u, target, dt);
@@ -438,12 +453,14 @@ export function step(s: State, dt: number) {
   s.taunt = Math.max(0, s.taunt - dt);
   s.shield = Math.max(0, s.shield - dt);
   s.rally = Math.max(0, s.rally - dt);
+  s.bloom = Math.max(0, s.bloom - dt);
   for (const u of s.units) {
     u.timer = Math.max(0, u.timer - dt);
     u.skill = Math.max(0, u.skill - dt);
     u.acted = Math.max(0, u.acted - dt);
     u.slow = Math.max(0, u.slow - dt);
     if (!alive(u)) continue;
+    if (u.hero && s.bloom > 0) u.hp = Math.min(s.stats[u.kind].hp, u.hp + s.stats[u.kind].hp * 0.045 * dt);
     const regen = perks(s, u)?.regen;
     if (regen) u.hp = Math.min(s.stats[u.kind].hp, u.hp + s.stats[u.kind].hp * regen * dt);
     if (u.stun > 0) { u.stun = Math.max(0, u.stun - dt); continue; }

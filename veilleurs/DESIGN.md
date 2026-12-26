@@ -63,3 +63,9 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - Habillage unique : police Lilita, village 3D flouté en bleu nuit derrière les menus, boutons ardoise (pas de fond marron), parchemin pour les fiches, gros boutons (vert : agir, orange : secondaire, rouge : fermer).
 - Butin découvert lot par lot ; rareté écrite sur les objets du sac.
 - Quêtes quotidiennes : elles repartent chaque jour.
+
+## Classes, personnages et races
+
+- La classe décide des armes et des armures ; plusieurs personnages par classe, chacun avec ses talents et compétences.
+- La race (Humain, Orc, Vulpes, Sylvain, Teds) apporte un passif et décide des bijoux (colliers et bagues).
+- Personnages équilibrés nus (`tools/balance.mjs` et son test) : on progresse par le farming et les combinaisons.

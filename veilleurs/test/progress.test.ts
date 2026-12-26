@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as P from '../src/progress.ts';
 import { baseRun, chooseBoon, createState, order, step, useSkill } from '../src/sim.ts';
 import { autoplay } from '../src/auto.ts';
-import { BOSS_LEVEL, LEVELS } from '../src/config.ts';
+import { ACTIVES, BOSS_LEVEL, LEVELS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
 
 // Joueur simulé, raisonnable mais pas parfait.
@@ -280,10 +280,10 @@ test('quêtes du jour : progrès, récompense unique, remise à zéro le lendema
 
 test('boss : un légendaire de classe par victoire, réservé à son héros', () => {
   const save = P.newSave();
-  const got = Array.from({ length: 7 }, () => P.reward(save, 0, 4, true).legend);
+  const got = Array.from({ length: 12 }, () => P.reward(save, 0, 4, true).legend);
   assert.equal(got[0], 'l_gardien1', 'le groupe parti est servi en premier');
-  assert.equal(new Set(got.slice(0, 6)).size, 6);
-  assert.equal(got[6], null, 'plus rien à trouver');
+  assert.equal(new Set(got.slice(0, 11)).size, 11, 'six pièces de classe et cinq bijoux de race');
+  assert.equal(got[11], null, 'plus rien à trouver');
   assert.ok(P.canWear('gardien', 'l_gardien1') && !P.canWear('barbare', 'l_gardien1'));
   assert.equal(P.reward(save, 0, 2, false).legend, null);
 });
@@ -313,4 +313,53 @@ test('résurrection : le premier héros tombé de la salle se relève', () => {
   Object.assign(foe, { x: victim.x + 1, z: victim.z, timer: 0 });
   step(s, 0.02);
   assert.equal(victim.hp, 0, 'une seule fois par salle');
+});
+
+test('classes : les objets passent d’un personnage à l’autre de même classe', () => {
+  const save = P.newSave();
+  save.recruited.push('paladin');
+  P.reward(save, 0, 4, true);
+  const uid = save.items.find(o => o.id === 'l_gardien1')!.uid;
+  P.equip(save, 'paladin', uid);
+  assert.equal(save.items.find(o => o.uid === uid)!.by, 'paladin');
+  P.equip(save, 'gardien', uid);
+  assert.equal(save.items.find(o => o.uid === uid)!.by, 'gardien');
+  assert.ok(!P.canWear('necro', 'l_gardien1') && P.canWear('necro', 'l_mage1'));
+});
+
+test('farming : collection complète, le boss renforce les légendaires', () => {
+  const save = P.newSave();
+  for (let i = 0; i < 11; i++) P.reward(save, 0, 4, true);
+  const r = P.reward(save, 0, 4, true);
+  assert.equal(save.items.find(o => o.id === r.forged)!.plus, 1);
+});
+
+test('compétences : identifiants uniques, un effet connu pour chacune', () => {
+  const ids = P.HEROES.flatMap(h => [...ACTIVES[h].map(a => a.id), ...P.PASSIVES[h].map(p => p.id), ...P.TREES[h].flatMap(b => b.nodes.map(n => n.id))]);
+  assert.equal(new Set(ids).size, ids.length, 'un identifiant est partagé');
+  for (const h of P.HEROES) for (const a of ACTIVES[h]) {
+    const run = baseRun(0, [h]);
+    run.actives[h] = a.id;
+    run.power[h] = { skill: a.power, cooldown: a.cooldown };
+    const s = createState(run);
+    while (s.phase !== 'fight') step(s, 0.1);
+    const hero = s.units.find(u => u.hero)!;
+    const foe = s.units.find(u => !u.hero)!;
+    Object.assign(foe, { x: hero.x + 1, z: hero.z });
+    hero.hp -= 30;
+    const hurt = JSON.stringify([s.units.map(u => [u.hp, u.stun]), s.taunt, s.shield, s.rally, s.bloom]);
+    assert.ok(useSkill(s, h), `${h} ${a.id} refuse`);
+    assert.notEqual(JSON.stringify([s.units.map(u => [u.hp, u.stun]), s.taunt, s.shield, s.rally, s.bloom]), hurt, `${h} ${a.id} sans effet`);
+  }
+});
+
+test('races : bijoux réservés à la race, passif toujours actif', () => {
+  assert.ok(P.canWear('mage', 'anneau1_humain') && P.canWear('gardien', 'anneau1_humain'));
+  assert.ok(!P.canWear('barbare', 'anneau1_humain') && P.canWear('necro', 'anneau1_orc'));
+  const save = P.newSave();
+  assert.equal(P.modsFor(save, 'paladin').armor, 0.12);
+  assert.equal(P.modsFor(save, 'chasseur').cooldown, -0.12);
+  assert.equal(P.modsFor(save, 'gardien').power, 0.15);
+  const old = P.parseSave(JSON.stringify({ v: 1, items: [{ uid: 1, id: 'anneau2', by: 'mage' }, { uid: 2, id: 'bague', by: null }] }));
+  assert.deepEqual(old.items.map(i => i.id), ['anneau2_humain', 'anneau1_humain']);
 });

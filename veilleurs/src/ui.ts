@@ -1,5 +1,5 @@
 // Écrans hors combat : carte des donjons, héros, forge et butin.
-import { ACTIVES, ALT_LEVEL, STATS } from './config.ts';
+import { ACTIVES, ALT_LEVEL, CLASS, CLASS_NAMES, RACE, RACE_NAMES, STATS } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { ICONS, RARITY, RARITY_NAMES, svg, tile } from './icons.ts';
 import * as P from './progress.ts';
@@ -12,7 +12,7 @@ export interface Actions {
 }
 
 const $ = (id: string) => document.getElementById(id)!;
-const short: Record<HeroKind, string> = { gardien: 'Aldric', pretresse: 'Ysolde', mage: 'Orwen', rodeuse: 'Lyra', barbare: 'Brakka', voleuse: 'Nyx' };
+const short: Record<HeroKind, string> = { gardien: 'Aldric', pretresse: 'Ysolde', mage: 'Orwen', rodeuse: 'Lyra', barbare: 'Brakka', voleuse: 'Nyx', paladin: 'Ilse', druide: 'Aubin', necro: 'Sélène', chasseur: 'Kaël', berserk: 'Thorgar', duelliste: 'Vesper' };
 let preview: Preview;
 export const usePreview = (p: Preview) => (preview = p);
 const face = (h: HeroKind) => `<img class="face" style="--hero:${ICONS[h].color}" src="${preview.portrait(h)}" alt="${short[h]}">`;
@@ -66,6 +66,10 @@ const recruitLabel = (save: P.Save, h: HeroKind) =>
   P.playerLevel(save) < P.RECRUITS[h]!.level ? `Niveau ${P.RECRUITS[h]!.level} requis` : `Recruter · ${P.RECRUITS[h]!.gold} or`;
 
 const action = (label: string, attrs: string, off = false) => `<button class="act" ${attrs} ${off ? 'disabled' : ''}>${label}</button>`;
+
+// Classe, race et passif de race d'un personnage.
+const origin = (h: HeroKind) => `${CLASS_NAMES[CLASS[h]]} · ${RACE_NAMES[RACE[h]]}`;
+const racial = (h: HeroKind) => `✦ ${P.RACIALS[RACE[h]].name} : ${P.describe(P.RACIALS[RACE[h]].mods)}`;
 
 function equipmentTab(save: P.Save) {
   const worn = (s: P.Slot) => save.items.find(o => o.by === hero && P.item(o.id).slot === s);
@@ -172,10 +176,10 @@ export function showHeroes(save: P.Save, actions: Actions) {
   const tabs = ([['equipement', 'Équipement'], ['arbre', 'Talents'], ['competences', 'Compétences']] as [Tab, string][])
     .map(([id, label]) => `<button class="${id === tab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('');
   const panel = owned
-    ? `<div class="subtabs"><span><b>${STATS[hero].name}</b><small>Niv. ${level}${next ? ` · ${save.xp - previous}/${next - previous} XP` : ''}</small></span>${tabs}</div>
+    ? `<div class="subtabs"><span><b>${STATS[hero].name}</b><small>${origin(hero)} · Niv. ${level}${next ? ` · ${save.xp - previous}/${next - previous} XP` : ''}</small></span>${tabs}</div>
        <div class="lists">${tab === 'equipement' ? equipmentTab(save) : tab === 'arbre' ? treeTab(save) : skillsTab(save)}</div>`
     : `<div class="split"><div class="stand"><div id="model"></div></div>
-        <div class="lists"><h4>${STATS[hero].name}</h4><p>${P.ROLES[hero]}</p>
+        <div class="lists"><h4>${STATS[hero].name}</h4><p class="gold">${origin(hero)}</p><p>${P.ROLES[hero]}</p><p>${racial(hero)}</p>
           <div class="row-tiles">${ACTIVES[hero].map(a => tile(a.id, ICONS[hero].color, '', '', 'round')).join('')}${P.PASSIVES[hero].map(p => tile(p.id, ICONS[hero].color)).join('')}</div>
           <p class="dim">Il te faut ${P.RECRUITS[hero]!.gold} or et le niveau ${P.RECRUITS[hero]!.level}.</p>
           ${action(recruitLabel(save, hero), `data-recruit="${hero}"`, !P.canRecruit(save, hero))}</div></div>`;
@@ -214,7 +218,7 @@ export function showTavern(save: P.Save, actions: Actions) {
       button = `<button data-toggle="${h}" ${save.party.length < 4 ? '' : 'disabled'}>${save.party.length < 4 ? 'Ajouter au groupe' : 'Groupe complet'}</button>`;
     }
     return `<article class="card hero ${owned ? '' : 'locked'} ${inParty ? 'on' : ''}">
-      ${face(h)}<h3>${STATS[h].name}</h3><p class="dim">${P.ROLES[h]}</p>
+      ${face(h)}<h3>${STATS[h].name}</h3><p><b>${origin(h)}</b></p><p class="dim">${P.ROLES[h]}</p><p class="dim">${racial(h)}</p>
       <p class="dim">${P.activeOf(save, h).name}${owned ? '' : ' · à débloquer'}</p>${button}</article>`;
   }).join('');
   open('Taverne', `<p><b>${save.gold} or</b> · Groupe ${save.party.length}/4</p><div class="roster">${cards}</div>`,
@@ -231,8 +235,9 @@ export function showForge(save: P.Save, actions: Actions) {
   const shelf = (title: string, list: P.Item[]) => `<div class="shelf"><h4>${title}</h4><div class="row-tiles">${list.filter(i => i.cost).map(i =>
     tile(i.glyph, RARITY[i.tier - 1], '', `data-plan="${i.id}" aria-label="${i.name}"`, `${i.id === blueprint ? 'on' : ''} ${i.forge! > save.forge ? 'closed' : ''}`)).join('')}</div></div>`;
   const shelves = (Object.keys(P.FAMILIES) as P.Family[]).map(f =>
-    shelf(`${P.FAMILIES[f].label} ${P.FAMILIES[f].users.filter(h => save.recruited.includes(h)).map(face).join('')}`, P.ITEMS.filter(i => i.family === f))).join('')
-    + (Object.keys(P.SLOTS) as P.Slot[]).filter(s => s !== 'arme').map(s => shelf(P.SLOTS[s], P.ITEMS.filter(i => i.slot === s))).join('');
+    shelf(`${P.FAMILIES[f].label} ${P.FAMILIES[f].users.filter(c => save.recruited.some(h => CLASS[h] === c)).map(c => face(save.recruited.find(h => CLASS[h] === c)!)).join('')}`, P.ITEMS.filter(i => i.family === f))).join('')
+    + (Object.keys(P.SLOTS) as P.Slot[]).filter(s => !['arme', 'amulette', 'anneau'].includes(s)).map(s => shelf(P.SLOTS[s], P.ITEMS.filter(i => i.slot === s))).join('')
+    + P.RACES.map(r => shelf(`Bijoux · ${RACE_NAMES[r]}`, P.ITEMS.filter(i => i.race === r))).join('');
 
   const it = P.item(blueprint), locked = it.forge! > save.forge;
   const count = save.items.filter(o => o.id === it.id).length;
@@ -280,7 +285,7 @@ export function showLegends(save: P.Save, chapter: number, actions: Actions) {
   const rows = P.legendsOf(chapter).map(it => {
     const has = P.owns(save, it.id);
     return `<article class="quest legend ${has ? '' : 'missing'}">${tile(it.glyph, RARITY[3])}
-      <div><b>${it.name}</b><small>${short[it.hero!]} · ${P.SLOTS[it.slot]} · ✦ ${it.power}</small><small>${P.describe(it.mods)}</small></div>
+      <div><b>${it.name}</b><small>${it.cls ? CLASS_NAMES[it.cls] : RACE_NAMES[it.race!]} · ${P.SLOTS[it.slot]} · ✦ ${it.power}</small><small>${P.describe(it.mods)}</small></div>
       <span class="ok">${has ? 'Obtenu ✓' : 'À trouver'}</span></article>`;
   }).join('');
   open(`Butin du chapitre ${chapter + 1}`, `<p class="dim">Chaque victoire contre le boss (niveau 5) livre un légendaire manquant.</p>${rows}`, actions, () => {});
@@ -293,8 +298,9 @@ export function showReward(won: boolean, total: number, rooms: number, stars: nu
       if (!id) return null;
       const it = P.item(id);
       return { title: it.name, art: tile(it.glyph, colorOf(id), '', '', 'huge', 'Légende'),
-        value: it.power ? `✦ ${it.power}` : 'Nouvel objet', note: it.hero ? `${short[it.hero]} · ${P.describe(it.mods)}` : P.describe(it.mods) };
+        value: it.power ? `✦ ${it.power}` : 'Nouvel objet', note: it.cls || it.race ? `${it.cls ? CLASS_NAMES[it.cls] : RACE_NAMES[it.race!]} · ${P.describe(it.mods)}` : P.describe(it.mods) };
     }),
+    r.forged ? { title: 'Légendaire renforcé', art: tile(P.item(r.forged).glyph, RARITY[3], '+1', '', 'huge', 'Légende'), value: P.item(r.forged).name } : null,
     r.gold ? { title: 'Pièces d’or', art: tile('piece', '#d9981c', '', '', 'huge round'), value: `+${r.gold}` } : null,
     r.xp ? { title: 'Expérience des héros', art: tile('etoile', '#3f9a3a', '', '', 'huge'), value: `+${r.xp} XP` } : null,
     r.heroLevel ? { title: 'Niveau supérieur !', art: tile('niveau', '#3a7bd5', '', '', 'huge round'), value: `Niveau ${r.heroLevel}` } : null,

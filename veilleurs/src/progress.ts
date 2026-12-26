@@ -1,15 +1,17 @@
 // Progression : sauvegarde, niveaux, talents, équipement, forge. Aucun affichage ici.
-import { ACTIVES, ALT_LEVEL, BOSS_LEVEL, DEFAULT_PARTY, DUNGEONS, LEVELS, PARTY_SIZE } from './config.ts';
-import type { HeroKind } from './config.ts';
+import { ACTIVES, ALT_LEVEL, BOSS_LEVEL, CLASS, RACE, RACE_NAMES, DEFAULT_PARTY, DUNGEONS, LEVELS, PARTY_SIZE } from './config.ts';
+import type { ClassId, HeroKind, RaceId } from './config.ts';
 import { baseRun, noPerks } from './sim.ts';
 import type { Perks, Run } from './sim.ts';
 
-export const HEROES: HeroKind[] = [...DEFAULT_PARTY, 'barbare', 'voleuse'];
+export const HEROES: HeroKind[] = [...DEFAULT_PARTY, 'barbare', 'voleuse', 'paladin', 'druide', 'necro', 'chasseur', 'berserk', 'duelliste'];
 
 // Recrues de la taverne.
 export const RECRUITS: Partial<Record<HeroKind, { gold: number; level: number }>> = {
   barbare: { gold: 200, level: 2 },
   voleuse: { gold: 350, level: 3 },
+  druide: { gold: 450, level: 3 }, chasseur: { gold: 450, level: 3 },
+  paladin: { gold: 700, level: 4 }, necro: { gold: 700, level: 4 }, berserk: { gold: 900, level: 4 }, duelliste: { gold: 900, level: 4 },
 };
 export const ROLES: Record<HeroKind, string> = {
   gardien: 'Encaisse les coups et protège le groupe.',
@@ -18,6 +20,12 @@ export const ROLES: Record<HeroKind, string> = {
   rodeuse: 'Tire de très loin sur les cibles solides.',
   barbare: 'Frappe lourdement tout ce qui l’entoure.',
   voleuse: 'Bondit sur une proie et l’achève.',
+  paladin: 'Gardienne offensive : moins solide, mais frappe et soigne.',
+  druide: 'Soins plus faibles mais rapides, et sur la durée.',
+  necro: 'Moins de puissance brute, mais rend la vie au groupe.',
+  chasseur: 'Tire très vite, de moins loin.',
+  berserk: 'Plus résistant, étourdit ce qui l’entoure.',
+  duelliste: 'Moins mobile, frappe plus fort sur la durée.',
 };
 
 // Ajouts apportés par un talent, une passive ou un objet (proportions : 0.2 = +20 %).
@@ -63,6 +71,36 @@ export const TREES: Record<HeroKind, Branch[]> = {
     { name: 'Ombre', nodes: [t('traque', 'Traque', 'Compétence +35 %', { power: 0.35 }), t('voile', 'Voile', 'Chaque mort recharge (3 s)', { haste: 3 })
       , t('nuit', 'Nuit noire', 'Compétence +50 %', { power: 0.5 })] },
   ],
+  paladin: [
+    { name: 'Lumière', nodes: [t('onction', 'Onction', 'Compétence +30 %', { power: 0.3 }), t('carillon', 'Carillon', 'Compétence 20 % plus vite', { skillCooldown: -0.2 }), t('apotheose', 'Apothéose', 'La compétence soigne aussi le groupe', { surge: 0.12 })] },
+    { name: 'Châtiment', nodes: [t('marteau', 'Marteau', '+25 % de dégâts', { damage: 0.25 }), t('onde', 'Onde sacrée', 'Ses coups touchent les voisins', { splash: 0.4 }), t('sentence', 'Verdict', 'Exécute les blessés', { execute: 0.7 })] },
+    { name: 'Serment', nodes: [t('heaume', 'Ferveur', '+20 % de vie', { hp: 0.2 }), t('dime', 'Dîme', 'Vole 15 % de la vie', { lifesteal: 0.15 }), t('etendard', 'Étendard', 'Le groupe frappe 8 % plus fort', { aura: 0.08 })] },
+  ],
+  druide: [
+    { name: 'Sève', nodes: [t('seve', 'Sève', '+25 % de soins', { heal: 0.25 }), t('racines', 'Racines', 'Soigne aussi un 2e allié', { echo: 0.45 }), t('grandarbre', 'Grand arbre', '+35 % de soins', { heal: 0.35 })] },
+    { name: 'Épines', nodes: [t('dard', 'Dard', '+35 % de dégâts', { damage: 0.35 }), t('essaim', 'Essaim', 'Ses tirs rebondissent', { chain: 0.5 }), t('venin', 'Venin', 'Ses tirs ralentissent', { slow: 2 })] },
+    { name: 'Saisons', nodes: [t('printemps', 'Printemps', 'Compétence +30 %', { power: 0.3 }), t('ete', 'Été', 'Compétence 20 % plus vite', { skillCooldown: -0.2 }), t('renouveau', 'Renouveau', 'Relève un allié par salle', { revive: 0.3 })] },
+  ],
+  necro: [
+    { name: 'Âmes', nodes: [t('moisson', 'Moisson', 'Compétence +30 %', { power: 0.3 }), t('glas', 'Glas', 'Compétence 20 % plus vite', { skillCooldown: -0.2 }), t('legion', 'Légion', 'Compétence +50 %', { power: 0.5 })] },
+    { name: 'Peste', nodes: [t('miasme', 'Miasme', '+25 % de dégâts', { damage: 0.25 }), t('contagion', 'Contagion', 'Ses tirs rebondissent', { chain: 0.6 }), t('putride', 'Putréfaction', 'Ses tirs explosent', { splash: 0.45 })] },
+    { name: 'Pacte', nodes: [t('os', 'Armure d’os', '-15 % de dégâts subis', { armor: 0.15 }), t('sangnoir', 'Sang noir', 'Vole 20 % de la vie', { lifesteal: 0.2 }), t('phylactere', 'Phylactère', 'Survit une fois par salle', { second: 0.4 })] },
+  ],
+  chasseur: [
+    { name: 'Cadence', nodes: [t('nerf', 'Nerf', 'Tire 15 % plus vite', { cooldown: -0.15 }), t('salve', 'Salve', 'Les traits rebondissent', { chain: 0.5 }), t('frenesie', 'Frénésie', 'Tire 20 % plus vite', { cooldown: -0.2 })] },
+    { name: 'Traque', nodes: [t('pointe', 'Pointe barbelée', '+25 % de dégâts', { damage: 0.25 }), t('flair', 'Flair', 'Coups doubles (1 sur 4)', { crit: 0.25 }), t('curee', 'Curée', 'Chaque mort recharge (3 s)', { haste: 3 })] },
+    { name: 'Bivouac', nodes: [t('peaux', 'Peaux', '+25 % de vie', { hp: 0.25 }), t('filet', 'Filet', 'Ses tirs ralentissent', { slow: 2 }), t('meute', 'Chef de meute', 'Le groupe frappe 8 % plus fort', { aura: 0.08 })] },
+  ],
+  berserk: [
+    { name: 'Roc', nodes: [t('granit', 'Granit', '+25 % de vie', { hp: 0.25 }), t('ecorce', 'Écorce', '-15 % de dégâts subis', { armor: 0.15 }), t('montagne', 'Montagne', 'Renvoie 25 % des coups', { thorns: 0.25 })] },
+    { name: 'Folie', nodes: [t('colere', 'Colère', '+25 % de dégâts', { damage: 0.25 }), t('transe', 'Transe', 'Plus blessé, plus fort', { enrage: 0.5 }), t('massacre', 'Massacre', 'Ses coups fauchent', { splash: 0.5 })] },
+    { name: 'Tonnerre', nodes: [t('echo2', 'Grondement', 'Compétence +30 %', { power: 0.3 }), t('replique', 'Réplique', 'Compétence 20 % plus vite', { skillCooldown: -0.2 }), t('cataclysme', 'Cataclysme', 'Compétence +50 %', { power: 0.5 })] },
+  ],
+  duelliste: [
+    { name: 'Fleuret', nodes: [t('tierce', 'Tierce', '+25 % de dégâts', { damage: 0.25 }), t('riposte2', 'Contre', 'Renvoie 25 % des coups', { thorns: 0.25 }), t('botte', 'Botte secrète', 'Coups doubles (1 sur 4)', { crit: 0.25 })] },
+    { name: 'Panache', nodes: [t('allonge', 'Allonge', 'Frappe 15 % plus vite', { cooldown: -0.15 }), t('feinte', 'Feinte', '-20 % de dégâts subis', { armor: 0.2 }), t('bravoure', 'Bravoure', 'Chaque mort recharge (3 s)', { haste: 3 })] },
+    { name: 'Sang-froid', nodes: [t('souplesse', 'Souplesse', '+25 % de vie', { hp: 0.25 }), t('saignee', 'Saignée', 'Vole 20 % de la vie', { lifesteal: 0.2 }), t('dernier', 'Dernier mot', 'Survit une fois par salle', { second: 0.4 })] },
+  ],
 };
 
 // Passives : une à équiper dès le niveau 2, une seconde au niveau 5.
@@ -85,8 +123,23 @@ export const PASSIVES: Record<HeroKind, Talent[]> = {
   rodeuse: [t('chasse', 'Instinct', 'Exécute les blessés', { execute: 0.4 }), t('leste', 'Pas léger', '-15 % de dégâts subis', { armor: 0.15 }), t('adresse', 'Adresse', 'Coups doubles (1 sur 6)', { crit: 0.17 })],
   barbare: [t('vampire', 'Morsure', 'Vole 12 % de la vie', { lifesteal: 0.12 }), t('cuirasse', 'Cicatrices', '-15 % de dégâts subis', { armor: 0.15 }), t('brute', 'Brutalité', '+15 % de dégâts', { damage: 0.15 })],
   voleuse: [t('sournois', 'Coup sournois', 'Coups doubles (1 sur 5)', { crit: 0.2 }), t('rapine', 'Rapine', 'Vole 15 % de la vie', { lifesteal: 0.15 }), t('relance', 'Relance', 'Chaque mort recharge (2 s)', { haste: 2 })],
+  paladin: [t('aureole', 'Auréole', 'Régénère sa vie', { regen: 0.015 }), t('zele2', 'Zèle', '+15 % de dégâts', { damage: 0.15 }), t('rempart2', 'Rempart', '-12 % de dégâts subis', { armor: 0.12 })],
+  druide: [t('mousse', 'Mousse', 'Régénère sa vie', { regen: 0.02 }), t('pollen', 'Pollen', 'Soigne aussi un 2e allié', { echo: 0.3 }), t('lune', 'Cycle lunaire', 'Compétence 15 % plus vite', { skillCooldown: -0.15 })],
+  necro: [t('effroi', 'Effroi', 'Ses tirs ralentissent', { slow: 1.5 }), t('siphon', 'Siphon', 'Vole 15 % de la vie', { lifesteal: 0.15 }), t('ossuaire', 'Ossuaire', '+20 % de vie', { hp: 0.2 })],
+  chasseur: [t('aguet', 'À l’affût', 'Exécute les blessés', { execute: 0.4 }), t('rebond', 'Rebond', 'Les traits rebondissent', { chain: 0.3 }), t('vif', 'Vif', 'Tire 10 % plus vite', { cooldown: -0.1 })],
+  berserk: [t('ivresse', 'Ivresse', 'Plus blessé, plus fort', { enrage: 0.35 }), t('gorgee', 'Gorgée', 'Vole 12 % de la vie', { lifesteal: 0.12 }), t('masse', 'Masse', '+20 % de vie', { hp: 0.2 })],
+  duelliste: [t('grace2', 'Élégance', 'Coups doubles (1 sur 5)', { crit: 0.2 }), t('garde2', 'En garde', '-15 % de dégâts subis', { armor: 0.15 }), t('estoc', 'Estoc', 'Exécute les blessés', { execute: 0.4 })],
 };
 
+// Passif de race, toujours actif.
+export const RACIALS: Record<RaceId, { name: string; mods: Mods }> = {
+  humain: { name: 'Ingéniosité', mods: { power: 0.15 } },
+  orc: { name: 'Force brute', mods: { damage: 0.12 } },
+  vulpe: { name: 'Vivacité', mods: { cooldown: -0.12 } },
+  sylvain: { name: 'Harmonie', mods: { skillCooldown: -0.12, regen: 0.005 } },
+  ted: { name: 'Cuir d’ours', mods: { armor: 0.12, hp: 0.1 } },
+};
+export const RACES = Object.keys(RACIALS) as RaceId[];
 export type Slot = 'casque' | 'amulette' | 'torse' | 'gants' | 'ceinture' | 'bottes' | 'anneau' | 'arme';
 export const SLOTS: Record<Slot, string> = {
   casque: 'Casque', amulette: 'Amulette', torse: 'Torse', gants: 'Gants',
@@ -96,17 +149,30 @@ export type Family = 'epee' | 'baton' | 'arbalete';
 export interface Item {
   id: string; name: string; slot: Slot; tier: number; glyph: string; mods: Mods;
   family?: Family; forge?: number; cost?: number;
-  hero?: HeroKind; chapter?: number; power?: string;   // légendaire de classe et nom de son passif
+  cls?: ClassId; race?: RaceId;                        // réservé à une classe, ou à une race (bijoux)
+  chapter?: number; power?: string;                    // légendaire et nom de son passif
 }
 
 // Une pièce légendaire par classe et par chapitre : le boss de la grande étape en livre une par victoire.
-const legend = (chapter: number, hero: HeroKind, id: string, name: string, slot: Slot, power: string, mods: Mods): Item => ({
-  id, name, slot, tier: 4, glyph: slot === 'arme' ? familyOf(hero) : slot, mods, hero, chapter, power,
+const legend = (chapter: number, hero: ClassId, id: string, name: string, slot: Slot, power: string, mods: Mods): Item => ({
+  id, name, slot, tier: 4, glyph: slot === 'arme' ? familyOf(hero) : slot, mods, cls: hero, chapter, power,
   ...(slot === 'arme' ? { family: familyOf(hero) } : {}),
 });
+const jewel = (chapter: number, race: RaceId, id: string, name: string, slot: 'amulette' | 'anneau', power: string, mods: Mods): Item =>
+  ({ id, name, slot, tier: 4, glyph: slot, mods, race, chapter, power });
 const legends = (): Item[] => [
+  jewel(0, 'humain', 'r_humain1', 'Chevalière du Roi', 'anneau', 'Génie humain', { power: 0.35, skillCooldown: -0.1 }),
+  jewel(0, 'orc', 'r_orc1', 'Anneau de Guerre', 'anneau', 'Soif de guerre', { damage: 0.2, lifesteal: 0.12 }),
+  jewel(0, 'vulpe', 'r_vulpe1', 'Bague du Renard', 'anneau', 'Neuf queues', { cooldown: -0.15, crit: 0.15 }),
+  jewel(0, 'sylvain', 'r_sylvain1', 'Anneau des Racines', 'anneau', 'Sève ancienne', { regen: 0.015, heal: 0.2, damage: 0.12 }),
+  jewel(0, 'ted', 'r_ted1', 'Sceau de l’Ours', 'anneau', 'Hibernation', { armor: 0.12, second: 0.35 }),
+  jewel(1, 'humain', 'r_humain2', 'Collier de l’Empire', 'amulette', 'Second souffle', { surge: 0.12, power: 0.3 }),
+  jewel(1, 'orc', 'r_orc2', 'Crocs du Chef', 'amulette', 'Fureur orque', { enrage: 0.5, damage: 0.2 }),
+  jewel(1, 'vulpe', 'r_vulpe2', 'Grelot Argenté', 'amulette', 'Ruse', { haste: 2.5, cooldown: -0.1 }),
+  jewel(1, 'sylvain', 'r_sylvain2', 'Feuille d’Éternité', 'amulette', 'Printemps', { skillCooldown: -0.25, surge: 0.1 }),
+  jewel(1, 'ted', 'r_ted2', 'Griffe du Grand Ours', 'amulette', 'Peau épaisse', { hp: 0.3, thorns: 0.3 }),
   legend(0, 'gardien', 'l_gardien1', 'Plastron du Serment', 'torse', 'Bannière', { aura: 0.12, hp: 0.15 }),
-  legend(0, 'pretresse', 'l_pretresse1', 'Larme de l’Aube', 'amulette', 'Résurrection', { revive: 0.5, heal: 0.15 }),
+  legend(0, 'pretresse', 'l_pretresse1', 'Larme de l’Aube', 'gants', 'Résurrection', { revive: 0.5, heal: 0.15 }),
   legend(0, 'mage', 'l_mage1', 'Diadème de l’Orage', 'casque', 'Éclairs en chaîne', { chain: 0.6, damage: 0.1 }),
   legend(0, 'rodeuse', 'l_rodeuse1', 'Gants du Vent', 'gants', 'Double carreau', { chain: 0.7, cooldown: -0.08 }),
   legend(0, 'barbare', 'l_barbare1', 'Ceinture du Colosse', 'ceinture', 'Rage montante', { enrage: 0.9, hp: 0.12 }),
@@ -116,29 +182,45 @@ const legends = (): Item[] => [
   legend(1, 'mage', 'l_mage2', 'Bâton de Morvath', 'arme', 'Hiver éternel', { slow: 3, splash: 0.5, damage: 0.35 }),
   legend(1, 'rodeuse', 'l_rodeuse2', 'Arbalète Fantôme', 'arme', 'Sentence', { execute: 1, chain: 0.5, damage: 0.3 }),
   legend(1, 'barbare', 'l_barbare2', 'Lame du Carnage', 'arme', 'Moisson', { lifesteal: 0.2, splash: 0.5, damage: 0.3 }),
-  legend(1, 'voleuse', 'l_voleuse2', 'Anneau du Spectre', 'anneau', 'Seconde ombre', { second: 0.5, execute: 0.7 }),
+  legend(1, 'voleuse', 'l_voleuse2', 'Voile du Spectre', 'torse', 'Seconde ombre', { second: 0.5, execute: 0.7 }),
 ];
 
 // Chaque classe a son type d'arme ; le reste va à tout le monde.
-export const FAMILIES: Record<Family, { label: string; users: HeroKind[] }> = {
+export const FAMILIES: Record<Family, { label: string; users: ClassId[] }> = {
   epee:     { label: 'Épées', users: ['gardien', 'barbare', 'voleuse'] },
   baton:    { label: 'Bâtons', users: ['pretresse', 'mage'] },
   arbalete: { label: 'Arbalètes', users: ['rodeuse'] },
 };
-export const familyOf = (hero: HeroKind) => (Object.keys(FAMILIES) as Family[]).find(f => FAMILIES[f].users.includes(hero))!;
+export const familyOf = (hero: HeroKind) => (Object.keys(FAMILIES) as Family[]).find(f => FAMILIES[f].users.includes(CLASS[hero]))!;
 
 // Trois qualités par emplacement, une par niveau de forge.
 const POWERS = [1, 2, 3.2];
 const COSTS = [50, 150, 330];
-const ARMOURY: Record<Exclude<Slot, 'arme'>, { names: string[]; mods: (k: number) => Mods }> = {
+const ARMOURY: Record<Exclude<Slot, 'arme' | 'amulette' | 'anneau'>, { names: string[]; mods: (k: number) => Mods }> = {
   casque:   { names: ['Coiffe de cuir', 'Heaume d’acier', 'Heaume runique'], mods: k => ({ hp: 0.05 * k }) },
-  amulette: { names: ['Pendentif d’os', 'Amulette du temps', 'Amulette runique'], mods: k => ({ skillCooldown: -0.05 * k }) },
   torse:    { names: ['Armure de cuir', 'Cotte de mailles', 'Harnois de plates'], mods: k => ({ hp: 0.15 * k }) },
   gants:    { names: ['Gants de cuir', 'Gantelets d’acier', 'Gantelets runiques'], mods: k => ({ damage: 0.04 * k, heal: 0.04 * k }) },
   ceinture: { names: ['Ceinturon', 'Ceinture cloutée', 'Ceinture runique'], mods: k => ({ hp: 0.03 * k, regen: 0.004 * k }) },
   bottes:   { names: ['Bottes de marche', 'Bottes ferrées', 'Bottes runiques'], mods: k => ({ armor: 0.025 * k }) },
-  anneau:   { names: ['Anneau de cuivre', 'Anneau d’argent', 'Anneau runique'], mods: k => ({ crit: 0.04 * k }) },
 };
+// Les bijoux sont propres à chaque race et renforcent ce qu'elle fait de mieux.
+const JEWELS: Record<'amulette' | 'anneau', { names: string[]; mods: Record<RaceId, (k: number) => Mods> }> = {
+  amulette: {
+    names: ['Pendentif', 'Collier', 'Talisman'],
+    mods: {
+      humain: k => ({ skillCooldown: -0.05 * k }), orc: k => ({ hp: 0.04 * k, lifesteal: 0.03 * k }),
+      vulpe: k => ({ crit: 0.04 * k }), sylvain: k => ({ regen: 0.005 * k }), ted: k => ({ hp: 0.07 * k }),
+    },
+  },
+  anneau: {
+    names: ['Anneau', 'Chevalière', 'Sceau'],
+    mods: {
+      humain: k => ({ power: 0.06 * k }), orc: k => ({ damage: 0.04 * k }),
+      vulpe: k => ({ cooldown: -0.03 * k }), sylvain: k => ({ heal: 0.05 * k, damage: 0.025 * k }), ted: k => ({ armor: 0.03 * k }),
+    },
+  },
+};
+const OF_RACE: Record<RaceId, string> = { humain: 'des Hommes', orc: 'des Orcs', vulpe: 'des Vulpes', sylvain: 'sylvestre', ted: 'des Teds' };
 const WEAPON_NAMES: Record<Family, string[]> = {
   epee: ['Épée en fer', 'Épée en acier', 'Épée runique'],
   baton: ['Bâton de chêne', 'Bâton de cristal', 'Bâton runique'],
@@ -151,6 +233,10 @@ export const ITEMS: Item[] = [
     id: `${family}${i + 1}`, name: WEAPON_NAMES[family][i], slot: 'arme', family, tier: i + 1, glyph: family,
     mods: family === 'baton' ? { damage: bonus, heal: bonus } : { damage: bonus }, forge: i + 1, cost: [60, 160, 340][i],
   }))),
+  ...(Object.keys(JEWELS) as (keyof typeof JEWELS)[]).flatMap(slot => RACES.flatMap(race => POWERS.map((k, i): Item => ({
+    id: `${slot}${i + 1}_${race}`, name: `${JEWELS[slot].names[i]} ${OF_RACE[race]}`, slot, tier: i + 1, glyph: slot, race,
+    mods: JEWELS[slot].mods[race](k), forge: i + 1, cost: COSTS[i],
+  })))),
   ...(Object.keys(ARMOURY) as (keyof typeof ARMOURY)[]).flatMap(slot => POWERS.map((k, i): Item => ({
     id: `${slot}${i + 1}`, name: ARMOURY[slot].names[i], slot, tier: i + 1, glyph: slot,
     mods: ARMOURY[slot].mods(k), forge: i + 1, cost: COSTS[i],
@@ -161,9 +247,10 @@ export const ITEMS: Item[] = [
 ];
 export const item = (id: string) => ITEMS.find(i => i.id === id)!;
 export const canWear = (hero: HeroKind, id: string) => {
-  const { family, hero: only } = item(id);
-  if (only) return only === hero;
-  return !family || FAMILIES[family].users.includes(hero);
+  const { family, cls, race } = item(id);
+  if (race) return race === RACE[hero];
+  if (cls) return cls === CLASS[hero];
+  return !family || FAMILIES[family].users.includes(CLASS[hero]);
 };
 
 // Chaque « + » renforce l'objet de 10 %. La forge fixe le maximum.
@@ -207,9 +294,10 @@ const RENAMED: Record<string, string> = { armure1: 'torse1', armure2: 'torse2', 
 function upgradeItem(o: Owned): Owned {
   const old = /^arme(\d)$/.exec(o.id);
   const id = old ? `${familyOf(o.by ?? 'gardien')}${old[1]}` : RENAMED[o.id] ?? o.id;
-  const next = { ...o, id, plus: Math.max(0, Math.min(10, Math.floor(o.plus ?? 0))) };
-  if (!ITEMS.some(i => i.id === id)) return next;
-  return next.by && !canWear(next.by, id) ? { ...next, by: null } : next;
+  const jewelry = /^(amulette|anneau)\d$/.test(id) ? `${id}_${RACE[o.by ?? 'gardien']}` : id;
+  const next = { ...o, id: jewelry, plus: Math.max(0, Math.min(10, Math.floor(o.plus ?? 0))) };
+  if (!ITEMS.some(i => i.id === jewelry)) return next;
+  return next.by && !canWear(next.by, jewelry) ? { ...next, by: null } : next;
 }
 
 export const HERO_LEVELS = [0, 60, 160, 320, 520, 780, 1100, 1500];   // expérience requise par niveau
@@ -430,6 +518,7 @@ export function toggleParty(s: Save, hero: HeroKind) {
 export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
   const total: Required<Mods> = { ...noPerks(), hp: 0, damage: 0, heal: 0, cooldown: 0, range: 0, power: 0, skillCooldown: 0 };
   const sources = [
+    RACIALS[RACE[hero]].mods,
     ...TREES[hero].flatMap(b => b.nodes.map((n, i) => scaled(n.mods, rankOf(s, hero, n.id) / maxRank(i)))),
     ...PASSIVES[hero].filter(p => s.passives[hero].includes(p.id)).map(p => scaled(p.mods, passiveBoost(skillLevel(s, p.id)))),
     ...s.items.filter(o => o.by === hero).map(o => itemMods(o.id, o.plus)),
@@ -465,10 +554,10 @@ export const legendsOf = (chapter: number) => ITEMS.filter(i => i.chapter === ch
 export const owns = (s: Save, id: string) => s.items.some(o => o.id === id);
 function nextLegend(s: Save, chapter: number): Item | undefined {
   const missing = legendsOf(chapter).filter(i => !owns(s, i.id));
-  return [...s.party, ...s.recruited, ...HEROES].map(h => missing.find(i => i.hero === h)).find(Boolean);
+  return [...s.party, ...s.recruited, ...HEROES].map(h => missing.find(i => i.cls === CLASS[h]) ?? missing.find(i => i.race === RACE[h])).find(Boolean);
 }
 
-export interface Reward { legend: string | null; gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
+export interface Reward { forged: string | null; legend: string | null; gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
 
 // Appliquée à la fin d'une expédition : les salles nettoyées rapportent, même en cas d'échec.
 export function reward(s: Save, dungeon: number, rooms: number, won: boolean, level = BOSS_LEVEL, stars = 1, now = 0): Reward {
@@ -494,8 +583,13 @@ export function reward(s: Save, dungeon: number, rooms: number, won: boolean, le
   // Chaque victoire sur le boss livre un légendaire de classe encore manquant.
   const drop = won && level === BOSS_LEVEL ? nextLegend(s, dungeon) : undefined;
   if (drop) addItem(s, drop.id);
+  // Collection complète : le boss renforce la pièce la moins avancée. De quoi le refaire encore et encore.
+  const forged = won && level === BOSS_LEVEL && !drop
+    ? s.items.filter(o => item(o.id).chapter === dungeon && o.plus < 10).sort((a, b) => a.plus - b.plus)[0]
+    : undefined;
+  if (forged) forged.plus++;
   return {
-    legend: drop?.id ?? null, gold, xp, item: found,
+    legend: drop?.id ?? null, forged: forged?.id ?? null, gold, xp, item: found,
     heroLevel: heroLevel(s) > before.hero ? heroLevel(s) : null,
     playerLevel: playerLevel(s) > before.player ? playerLevel(s) : null,
   };
