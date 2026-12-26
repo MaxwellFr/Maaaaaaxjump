@@ -56,8 +56,8 @@ export function baseRun(dungeon = 0, party: HeroKind[] = DEFAULT_PARTY, level = 
   const d = DUNGEONS[dungeon], { scale, waves } = LEVELS[level];
   const stats = structuredClone(STATS);
   for (const kind of ['squelette', 'brute', 'dragon', 'liche'] as const) {
-    stats[kind].hp = Math.round(stats[kind].hp * d.hp * scale);
-    stats[kind].damage = Math.round(stats[kind].damage * d.damage * scale);
+    stats[kind].hp = Math.round(stats[kind].hp * d.hp * scale * d.tune[level]);
+    stats[kind].damage = Math.round(stats[kind].damage * d.damage * scale * d.tune[level]);
   }
   const kinds = Object.keys(ACTIVES) as HeroKind[];
   const each = <T>(make: (k: HeroKind) => T) => Object.fromEntries(kinds.map(k => [k, make(k)])) as Record<HeroKind, T>;

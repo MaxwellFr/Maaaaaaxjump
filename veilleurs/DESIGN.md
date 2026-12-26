@@ -86,3 +86,8 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 
 - Aucun écran ne doit demander de défiler à 740 × 300 (iPhone à l’horizontale, barres du navigateur comprises).
 - Peu de texte : des onglets en icônes et une fiche à droite.
+
+## L'armée grandit
+
+- Niveau 1-1 : un seul combattant. Niveau 1-2 : la soigneuse. Carte 2 : un 3e. Boss de la carte 2 : un 4e, au choix et offert.
+- La difficulté se règle niveau par niveau avec `tools/campaign.mjs`, pour une armée sans talents ni équipement.

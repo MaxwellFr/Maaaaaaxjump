@@ -32,15 +32,27 @@ export function play(save: P.Save, dungeon: number, active = true) {
   return s;
 }
 
-test('une partie perdue rapporte quand même de quoi progresser', () => {
+// Une partie où les quatre premiers combattants sont déjà réunis.
+function full(): P.Save {
   const save = P.newSave();
+  save.recruited = ['gardien', 'pretresse', 'mage', 'rodeuse'];
+  save.party = [...save.recruited];
+  save.stars = { '1-3': 1 };
+  save.cleared = [0];
+  save.picked = true;
+  return save;
+}
+
+test('une partie perdue rapporte quand même de quoi progresser', () => {
+  const save = full();
   const r = P.reward(save, 0, 2, false);
   assert.ok(r.gold > 0 && r.xp > 0);
   assert.equal(P.playerLevel(save), 2, 'la forge se débloque dès la première sortie');
 });
 
 test('première victoire : objet unique et donjon suivant débloqué, une seule fois', () => {
-  const save = P.newSave();
+  const save = full();
+  save.cleared = [];
   assert.equal(P.unlocked(save, 1), false);
   assert.equal(P.reward(save, 0, 4, true).item, 'croc');
   assert.equal(P.unlocked(save, 1), true);
@@ -48,7 +60,7 @@ test('première victoire : objet unique et donjon suivant débloqué, une seule 
 });
 
 test('arbre de talents : des rangs, voie par voie', () => {
-  const save = P.newSave();
+  const save = full();
   P.learn(save, 'gardien', 'rempart');
   assert.deepEqual(save.talents.gardien, [], 'aucun point au niveau 1');
   save.xp = 160;   // niveau 3 : quatre points
@@ -66,7 +78,7 @@ test('arbre de talents : des rangs, voie par voie', () => {
 });
 
 test('objets et compétences s’améliorent avec l’or', () => {
-  const save = P.newSave();
+  const save = full();
   save.gold = 1000; save.xp = 160;
   P.craft(save, 'torse1');
   const [armor] = save.items;
@@ -84,7 +96,7 @@ test('objets et compétences s’améliorent avec l’or', () => {
 });
 
 test('passives et compétence principale se débloquent avec les niveaux', () => {
-  const save = P.newSave();
+  const save = full();
   P.togglePassive(save, 'mage', 'barriere');
   P.chooseActive(save, 'mage', 'nova');
   assert.deepEqual([save.passives.mage, save.active.mage], [[], 'pluie']);
@@ -98,7 +110,7 @@ test('passives et compétence principale se débloquent avec les niveaux', () =>
 });
 
 test('en combat : la nova gèle, la renaissance relève, le second souffle sauve', () => {
-  const save = P.newSave();
+  const save = full();
   save.xp = 520;
   P.chooseActive(save, 'mage', 'nova');
   P.chooseActive(save, 'pretresse', 'renaissance');
@@ -124,7 +136,7 @@ test('en combat : la nova gèle, la renaissance relève, le second souffle sauve
 });
 
 test('forge et équipement', () => {
-  const save = P.newSave();
+  const save = full();
   save.gold = 1000; save.xp = 500;
   assert.equal(P.craft(save, 'epee2'), false, 'forge trop petite');
   assert.equal(P.craft(save, 'epee1'), true);
@@ -139,7 +151,7 @@ test('forge et équipement', () => {
 });
 
 test('taverne : recruter puis composer le groupe de quatre', () => {
-  const save = P.newSave();
+  const save = full();
   assert.equal(P.recruit(save, 'barbare'), false);
   save.gold = 300; save.xp = 60;
   assert.equal(P.recruit(save, 'barbare'), true);
@@ -156,7 +168,7 @@ test('taverne : recruter puis composer le groupe de quatre', () => {
 });
 
 test('un groupe avec les recrues peut gagner le premier donjon', () => {
-  const save = P.newSave();
+  const save = full();
   save.recruited.push('barbare', 'voleuse');
   save.party = ['gardien', 'pretresse', 'barbare', 'voleuse'];
   save.xp = 60;
@@ -169,7 +181,7 @@ test('un groupe avec les recrues peut gagner le premier donjon', () => {
 });
 
 test('chaque classe n’utilise que son type d’arme', () => {
-  const save = P.newSave();
+  const save = full();
   save.items.push({ uid: 1, id: 'epee1', by: null, plus: 0 }, { uid: 2, id: 'baton1', by: null, plus: 0 });
   P.equip(save, 'rodeuse', 1);
   P.equip(save, 'mage', 1);
@@ -196,11 +208,16 @@ test('une sauvegarde incomplète ou abîmée se relit', () => {
 });
 
 test('équilibre : le premier donjon se gagne en jouant, le second demande de progresser', () => {
-  const fresh = P.newSave();
-  assert.equal(play(fresh, 0).status, 'won');
-  assert.equal(play(fresh, 0, false).status, 'lost');
-  assert.equal(play(fresh, 1).status, 'lost');
-  const strong = P.newSave();
+  // L'armée qu'on a à ce moment-là : deux combattants au premier boss, trois sur la 2e carte.
+  const duo = full();
+  duo.party = ['gardien', 'pretresse'];
+  duo.xp = 420;
+  assert.equal(play(duo, 0).status, 'won');
+  assert.equal(play(duo, 0, false).status, 'lost');
+  const trio = full();
+  trio.party = ['gardien', 'pretresse', 'mage'];
+  assert.equal(play(trio, 1).status, 'lost');
+  const strong = full();
   strong.xp = 1500;
   for (const h of P.HEROES) {
     for (const branch of P.TREES[h]) for (const n of branch.nodes) for (let r = 0; r < 3; r++) P.learn(strong, h, n.id);
@@ -213,7 +230,8 @@ test('équilibre : le premier donjon se gagne en jouant, le second demande de pr
 });
 
 test('niveaux : un à la fois, étoiles gardées, trésor au dernier', () => {
-  const save = P.newSave();
+  const save = full();
+  save.cleared = [];
   assert.equal(P.levelUnlocked(save, 0, 1), false);
   assert.equal(P.reward(save, 0, 3, true, 0, 2, 1000).item, null);
   P.reward(save, 0, 3, true, 0, 1, 2000);
@@ -224,7 +242,7 @@ test('niveaux : un à la fois, étoiles gardées, trésor au dernier', () => {
 });
 
 test('or au repos : après une victoire, plafonné à huit heures', () => {
-  const save = P.newSave(), hour = 3600000;
+  const save = full(), hour = 3600000;
   assert.equal(P.idleGold(save, hour), 0);
   P.reward(save, 0, 3, true, 0, 1, hour);
   assert.equal(P.idleGold(save, 3 * hour), 2 * P.idleRate(save));
@@ -237,7 +255,7 @@ test('or au repos : après une victoire, plafonné à huit heures', () => {
 
 test('en mode Auto, chaque niveau du premier chapitre se gagne ; un bonus attend un choix', () => {
   for (let level = 0; level < LEVELS.length; level++) {
-    const s = createState({ ...P.runFor(P.newSave(), 0, level), rogue: true }, 7);
+    const s = createState({ ...P.runFor(full(), 0, level), rogue: true }, 7);
     let offers = 0;
     for (let i = 0; i < 60 * 600 && s.status === 'playing'; i++) {
       if (s.offer.length) {
@@ -257,7 +275,7 @@ test('en mode Auto, chaque niveau du premier chapitre se gagne ; un bonus attend
 });
 
 test('enchaînement : niveau suivant, puis chapitre suivant, puis fin', () => {
-  const save = P.newSave();
+  const save = full();
   P.reward(save, 0, 3, true, 0);
   assert.deepEqual(P.following(save, 0, 0), { chapter: 0, level: 1 });
   P.reward(save, 0, 4, true, BOSS_LEVEL);
@@ -266,7 +284,7 @@ test('enchaînement : niveau suivant, puis chapitre suivant, puis fin', () => {
 });
 
 test('quêtes du jour : progrès, récompense unique, remise à zéro le lendemain', () => {
-  const save = P.newSave();
+  const save = full();
   P.refreshQuests(save, '2026-01-01');
   for (let i = 0; i < 3; i++) P.reward(save, 0, 3, true, 0);
   const gold = save.gold;
@@ -279,7 +297,7 @@ test('quêtes du jour : progrès, récompense unique, remise à zéro le lendema
 });
 
 test('boss : un légendaire de classe par victoire, réservé à son héros', () => {
-  const save = P.newSave();
+  const save = full();
   const got = Array.from({ length: 12 }, () => P.reward(save, 0, 4, true).legend);
   assert.equal(got[0], 'l_gardien1', 'le groupe parti est servi en premier');
   assert.equal(new Set(got.slice(0, 11)).size, 11, 'six pièces de classe et cinq bijoux de race');
@@ -289,7 +307,7 @@ test('boss : un légendaire de classe par victoire, réservé à son héros', ()
 });
 
 test('passifs légendaires : ils comptent en combat', () => {
-  const save = P.newSave();
+  const save = full();
   P.reward(save, 0, 4, true);
   P.equip(save, 'gardien', save.items.find(o => o.id === 'l_gardien1')!.uid);
   assert.equal(P.runFor(save, 0).perks.gardien.aura, 0.12);
@@ -316,7 +334,7 @@ test('résurrection : le premier héros tombé de la salle se relève', () => {
 });
 
 test('classes : les objets passent d’un personnage à l’autre de même classe', () => {
-  const save = P.newSave();
+  const save = full();
   save.recruited.push('paladin');
   P.reward(save, 0, 4, true);
   const uid = save.items.find(o => o.id === 'l_gardien1')!.uid;
@@ -328,7 +346,7 @@ test('classes : les objets passent d’un personnage à l’autre de même class
 });
 
 test('farming : collection complète, le boss renforce les légendaires', () => {
-  const save = P.newSave();
+  const save = full();
   for (let i = 0; i < 11; i++) P.reward(save, 0, 4, true);
   const r = P.reward(save, 0, 4, true);
   assert.equal(save.items.find(o => o.id === r.forged)!.plus, 1);
@@ -356,7 +374,7 @@ test('compétences : identifiants uniques, un effet connu pour chacune', () => {
 test('races : bijoux réservés à la race, passif toujours actif', () => {
   assert.ok(P.canWear('mage', 'anneau1_humain') && P.canWear('gardien', 'anneau1_humain'));
   assert.ok(!P.canWear('barbare', 'anneau1_humain') && P.canWear('necro', 'anneau1_orc'));
-  const save = P.newSave();
+  const save = full();
   assert.equal(P.modsFor(save, 'paladin').armor, 0.12);
   assert.equal(P.modsFor(save, 'chasseur').cooldown, -0.12);
   assert.equal(P.modsFor(save, 'gardien').power, 0.15);
@@ -365,7 +383,7 @@ test('races : bijoux réservés à la race, passif toujours actif', () => {
 });
 
 test('héros commandant : rallié, passifs pour toute l’armée, ultime quand la jauge est pleine', () => {
-  const save = P.newSave();
+  const save = full();
   assert.equal(P.runFor(save, 0).ultimate!.id, 'jugement_royal');
   P.lead(save, 'grom');
   assert.equal(save.commander, 'aldara', 'pas encore rallié');
@@ -384,4 +402,24 @@ test('héros commandant : rallié, passifs pour toute l’armée, ultime quand l
   assert.ok(useUltimate(s));
   assert.equal(s.charge, 0);
   assert.ok(s.rally > 0);
+});
+
+test('armée : seul au départ, puis la soigneuse, un 3e sur la carte 2 et un 4e au choix devant son boss', () => {
+  const save = P.newSave();
+  assert.deepEqual(save.party, ['gardien']);
+  assert.deepEqual(P.reward(save, 0, 3, true, 0).joined, ['pretresse']);
+  assert.deepEqual(save.party, ['gardien', 'pretresse']);
+  for (const level of [1, 2, 3]) P.reward(save, 0, 3, true, level);
+  assert.equal(save.party.length, 2);
+  assert.deepEqual(P.reward(save, 0, 4, true, 4).joined, ['mage']);
+  assert.equal(save.party.length, 3);
+  for (const level of [0, 1, 2]) P.reward(save, 1, 3, true, level);
+  assert.equal(P.freePick(save), false);
+  assert.equal(P.reward(save, 1, 4, true, 3).choice, true);
+  const gold = save.gold;
+  assert.ok(P.recruit(save, 'voleuse'));
+  assert.equal(save.gold, gold, 'offert');
+  assert.equal(save.party.length, 4);
+  assert.equal(P.freePick(save), false);
+  assert.deepEqual(P.parseSave(JSON.stringify(save)).party, save.party);
 });

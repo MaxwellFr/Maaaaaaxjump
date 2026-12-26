@@ -10,6 +10,7 @@ export const HEROES: HeroKind[] = [...DEFAULT_PARTY, 'barbare', 'voleuse', 'pala
 
 // Recrues de la taverne.
 export const RECRUITS: Partial<Record<HeroKind, { gold: number; level: number }>> = {
+  rodeuse:   { gold: 200, level: 2 },
   barbare: { gold: 200, level: 2 },
   voleuse: { gold: 350, level: 3 },
   druide: { gold: 450, level: 3 }, chasseur: { gold: 450, level: 3 },
@@ -327,6 +328,7 @@ export interface Save {
   forge: number;
   cleared: number[];                            // donjons terminés au moins une fois
   recruited: HeroKind[];
+  picked: boolean;                              // le 4e combattant offert a été choisi
   party: HeroKind[];                            // ceux qui partent en expédition
 }
 
@@ -335,7 +337,7 @@ const perHero = <T>(make: (h: HeroKind) => T) => Object.fromEntries(HEROES.map(h
 export const newSave = (): Save => ({
   v: 1, gold: 0, xp: 0, items: [], forge: 1, cleared: [],
   talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, commander: 'aldara', commanders: ['aldara'], doctrine: {}, stars: {}, auto: false, idleAt: 0, quests: { day: '', done: {}, claimed: [] },
-  recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
+  recruited: ['gardien'], party: ['gardien'], picked: false,
 });
 
 // Ne garde que des talents connus, dont le précédent de la voie est appris.
@@ -351,18 +353,38 @@ const validTalents = (h: HeroKind, ids: string[] = []) =>
   });
 
 // Relit une sauvegarde, même ancienne ou incomplète : rien de connu n'est perdu.
+// L'armée grandit avec la campagne : seul au départ, la soigneuse au 2e niveau,
+// un 3e combattant sur la 2e carte et un 4e, au choix, devant son boss.
+export function partySize(s: Save): number {
+  if (levelUnlocked(s, 1, BOSS_LEVEL)) return 4;
+  if (s.cleared.includes(0)) return 3;
+  return starsOf(s, 0, 0) ? 2 : 1;
+}
+export const freePick = (s: Save) => partySize(s) === 4 && !s.picked;
+// Les compagnons de l'histoire rejoignent l'armée dès que leur place s'ouvre.
+export function companions(s: Save): HeroKind[] {
+  const size = partySize(s), joined: HeroKind[] = [];
+  for (const [need, hero] of [[2, 'pretresse'], [3, 'mage']] as [number, HeroKind][]) {
+    if (size < need || s.recruited.includes(hero)) continue;
+    s.recruited.push(hero);
+    if (s.party.length < size) s.party.push(hero);
+    joined.push(hero);
+  }
+  return joined;
+}
+
 export function parseSave(text: string | null): Save {
   const fresh = newSave();
   if (!text) return fresh;
   try {
     const old = JSON.parse(text) as Partial<Save>;
-    const recruited = [...new Set([...DEFAULT_PARTY, ...(old.recruited ?? [])])].filter(h => HEROES.includes(h));
-    const party = (old.party ?? []).filter(h => recruited.includes(h)).slice(0, PARTY_SIZE);
+    const recruited = [...new Set<HeroKind>(['gardien', ...(old.recruited ?? [])])].filter(h => HEROES.includes(h));
+    const party = (old.party ?? []).filter(h => recruited.includes(h));
     // Un donjon déjà terminé avant les niveaux compte une étoile partout.
     const stars = { ...old.stars };
     for (const d of old.cleared ?? []) LEVELS.forEach((_, l) => (stars[`${d}-${l}`] ??= 1));
     const commanders = [...new Set<CommanderId>(['aldara', ...(old.commanders ?? [])])].filter(id => COMMANDERS.some(c => c.id === id));
-    return {
+    const save: Save = {
       ...fresh, ...old, v: 1, stars, commanders,
       commander: commanders.includes(old.commander!) ? old.commander! : 'aldara',
       quests: { ...fresh.quests, ...old.quests }, recruited, party: party.length ? party : fresh.party,
@@ -371,6 +393,9 @@ export function parseSave(text: string | null): Save {
       active: perHero(h => ACTIVES[h].find(a => a.id === old.active?.[h])?.id ?? ACTIVES[h][0].id),
       items: (old.items ?? []).map(upgradeItem).filter(o => ITEMS.some(i => i.id === o.id)),
     };
+    companions(save);
+    save.party = save.party.slice(0, partySize(save));
+    return save;
   } catch {
     return fresh;
   }
@@ -507,11 +532,16 @@ export function equip(s: Save, hero: HeroKind, uid: number) {
 
 export function canRecruit(s: Save, hero: HeroKind) {
   const r = RECRUITS[hero];
+  if (!s.recruited.includes(hero) && freePick(s)) return true;
   return !!r && !s.recruited.includes(hero) && s.gold >= r.gold && playerLevel(s) >= r.level;
 }
 export function recruit(s: Save, hero: HeroKind): boolean {
   if (!canRecruit(s, hero)) return false;
-  s.gold -= RECRUITS[hero]!.gold;
+  // Le 4e combattant est offert et rejoint aussitôt l'armée.
+  if (freePick(s)) {
+    s.picked = true;
+    if (s.party.length < PARTY_SIZE) s.party.push(hero);
+  } else s.gold -= RECRUITS[hero]!.gold;
   s.recruited.push(hero);
   return true;
 }
@@ -545,7 +575,7 @@ export function armyMods(s: Save): ArmyMods {
 export function toggleParty(s: Save, hero: HeroKind) {
   if (s.party.includes(hero)) {
     if (s.party.length > 1) s.party = s.party.filter(h => h !== hero);
-  } else if (s.recruited.includes(hero) && s.party.length < PARTY_SIZE) s.party.push(hero);
+  } else if (s.recruited.includes(hero) && s.party.length < partySize(s)) s.party.push(hero);
 }
 
 export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
@@ -592,14 +622,14 @@ function nextLegend(s: Save, chapter: number): Item | undefined {
   return [...s.party, ...s.recruited, ...HEROES].map(h => missing.find(i => i.cls === CLASS[h]) ?? missing.find(i => i.race === RACE[h])).find(Boolean);
 }
 
-export interface Reward { forged: string | null; legend: string | null; gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
+export interface Reward { joined: HeroKind[]; choice: boolean; forged: string | null; legend: string | null; gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
 
 // Appliquée à la fin d'une expédition : les salles nettoyées rapportent, même en cas d'échec.
 export function reward(s: Save, dungeon: number, rooms: number, won: boolean, level = BOSS_LEVEL, stars = 1, now = 0): Reward {
   const d = DUNGEONS[dungeon], worth = d.reward * LEVELS[level].scale;
   const gold = Math.round((rooms * 15 + (won ? 80 : 0)) * worth);
   const xp = Math.round((rooms * 20 + (won ? 60 : 0)) * worth);
-  const before = { hero: heroLevel(s), player: playerLevel(s) };
+  const before = { hero: heroLevel(s), player: playerLevel(s), size: partySize(s) };
   s.gold += gold;
   s.xp += xp;
   track(s, 'rooms', rooms);
@@ -623,7 +653,9 @@ export function reward(s: Save, dungeon: number, rooms: number, won: boolean, le
     ? s.items.filter(o => item(o.id).chapter === dungeon && o.plus < 10).sort((a, b) => a.plus - b.plus)[0]
     : undefined;
   if (forged) forged.plus++;
+  const joined = companions(s);
   return {
+    joined, choice: before.size < 4 && freePick(s),
     legend: drop?.id ?? null, forged: forged?.id ?? null, gold, xp, item: found,
     heroLevel: heroLevel(s) > before.hero ? heroLevel(s) : null,
     playerLevel: playerLevel(s) > before.player ? playerLevel(s) : null,

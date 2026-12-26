@@ -3,7 +3,7 @@
 import * as P from '../src/progress.ts';
 import { createState, step, chooseBoon } from '../src/sim.ts';
 import { autoplay } from '../src/auto.ts';
-import { CLASS } from '../src/config.ts';
+import { CLASS, DUNGEONS } from '../src/config.ts';
 
 const BASE = ['gardien', 'pretresse', 'mage', 'rodeuse'];
 export function measure(hero, xp = 520, chief = 'aldara') {
@@ -18,7 +18,7 @@ export function measure(hero, xp = 520, chief = 'aldara') {
     save.commander = chief;
     save.commanders = [chief];
     const run = P.runFor(save, chapter);
-    const force = 0.8 + k * 0.08;
+    const force = (0.8 + k * 0.08) / DUNGEONS[chapter].tune[4];
     for (const e of ['squelette', 'brute', 'dragon', 'liche']) {
       run.stats[e].hp = Math.round(run.stats[e].hp * force);
       run.stats[e].damage = Math.round(run.stats[e].damage * force);

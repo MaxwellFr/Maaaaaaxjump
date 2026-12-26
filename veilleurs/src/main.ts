@@ -181,7 +181,7 @@ function finish() {
   setMode('screen');
   $('boons').hidden = true;
   // En mode Auto, une victoire enchaîne sur le niveau suivant.
-  const next = won && save.auto ? P.following(save, state.dungeon, state.level) : null;
+  const next = won && save.auto && !prize.choice ? P.following(save, state.dungeon, state.level) : null;
   const go = () => next && mapActions.start(next.chapter, next.level);
   chain = next ? { left: CHAIN_DELAY, go } : null;
   ui.showReward(won, state.waves.length, rooms, stars, prize, actions,

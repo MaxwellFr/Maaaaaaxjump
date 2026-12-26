@@ -64,8 +64,9 @@ export function hide() {
 export const pending = (save: P.Save, h: HeroKind) =>
   (P.freePoints(save, h) > 0 && P.TREES[h].some(b => b.nodes.some(n => P.canLearn(save, h, n.id)))) || save.passives[h].length < P.passiveSlots(save);
 
+const story: Partial<Record<HeroKind, string>> = { pretresse: 'Rejoint au niveau 1-2', mage: 'Rejoint à la carte 2' };
 const recruitLabel = (save: P.Save, h: HeroKind) =>
-  P.playerLevel(save) < P.RECRUITS[h]!.level ? `Niveau ${P.RECRUITS[h]!.level} requis` : `Recruter · ${P.RECRUITS[h]!.gold} or`;
+  P.freePick(save) ? 'Choisir (offert)' : !P.RECRUITS[h] ? story[h]! : P.playerLevel(save) < P.RECRUITS[h]!.level ? `Niveau ${P.RECRUITS[h]!.level} requis` : `Recruter · ${P.RECRUITS[h]!.gold} or`;
 
 const action = (label: string, attrs: string, off = false) => `<button class="act" ${attrs} ${off ? 'disabled' : ''}>${label}</button>`;
 
@@ -213,8 +214,8 @@ export function showTavern(save: P.Save, actions: Actions) {
   const button = !owned
     ? action(recruitLabel(save, h), `data-recruit="${h}"`, !P.canRecruit(save, h))
     : inParty ? action('Retirer du groupe', `data-toggle="${h}"`, save.party.length <= 1)
-      : action(save.party.length < 4 ? 'Ajouter au groupe' : 'Groupe complet', `data-toggle="${h}"`, save.party.length >= 4);
-  open(`Taverne<small>${save.gold} or · Groupe ${save.party.length}/4</small>`, `<div class="split tavern"><div class="seats">${faces}</div>
+      : action(save.party.length < P.partySize(save) ? 'Ajouter au groupe' : 'Groupe complet', `data-toggle="${h}"`, save.party.length >= P.partySize(save));
+  open(`Taverne<small>${save.gold} or · Groupe ${save.party.length}/${P.partySize(save)}${P.freePick(save) ? ' · choisis ton 4e' : ''}</small>`, `<div class="split tavern"><div class="seats">${faces}</div>
     <div class="detail"><div class="head">${face(h)}<div><b>${STATS[h].name}</b><small>${origin(h)}</small></div></div>
       <p>${P.ROLES[h]}</p><p class="gold">${racial(h)}</p><p>✦ ${P.activeOf(save, h).name}</p>
       <div class="actions">${button}</div></div></div>`,
@@ -336,6 +337,8 @@ export function showLegends(save: P.Save, chapter: number, actions: Actions) {
 // Le butin se découvre un lot à la fois ; « Tout obtenir » saute au récapitulatif.
 export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions, chain?: { label: string; now(): void }) {
   const loot = [
+    ...r.joined.map(h => ({ title: `${short[h]} rejoint ton armée !`, art: face(h), value: short[h] })),
+    r.choice ? { title: 'Un 4e combattant !', art: tile('casque', '#3a7bd5', '', '', 'huge round'), value: 'À choisir à la Taverne' } : null,
     ...[r.item, r.legend].map(id => {
       if (!id) return null;
       const it = P.item(id);
@@ -352,9 +355,8 @@ export function showReward(won: boolean, total: number, rooms: number, stars: nu
 
   function summary() {
     open(won ? 'Victoire !' : 'Repli', `<div class="centre">${starRow}
-      <p>Salles nettoyées : ${rooms} / ${total}</p>
+      <p>Salles nettoyées : ${rooms} / ${total}${r.playerLevel === P.UNLOCK.forge ? ' · <span class="gold">la forge est ouverte !</span>' : ''}</p>
       <div class="spoils">${loot.map(l => `<figure>${l.art}<figcaption>${l.value}</figcaption></figure>`).join('')}</div>
-      ${r.playerLevel === P.UNLOCK.forge ? '<p class="gold">La forge est ouverte !</p>' : ''}
       ${chain ? `<p>${chain.label} dans <b id="countdown"></b> s</p><button class="act green" data-now="1">Y aller tout de suite</button>` : ''}</div>`,
       actions, () => chain?.now(), chain ? 'Arrêter' : 'Continuer');
     $('screen').classList.add(won ? 'burst' : 'defeat');

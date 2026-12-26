@@ -63,6 +63,7 @@ export interface Dungeon {
   hp: number;             // multiplicateurs des ennemis
   damage: number;
   reward: number;         // multiplicateur des récompenses
+  tune: number[];   // force des ennemis, niveau par niveau (réglée avec tools/campaign.mjs)
   unique: string;         // objet offert à la première victoire
   rooms: string[];
   waves: EnemyKind[][];
@@ -72,6 +73,7 @@ export const DUNGEONS: Dungeon[] = [
   {
     name: 'Le repaire de Vharn', intro: 'Un dragon s’est installé sous les ruines.', theme: 'cour', level: 1,
     hp: 1, damage: 1, reward: 1, unique: 'croc',
+    tune: [0.82, 1.32, 0.85, 0.95, 0.91],
     rooms: ['La cour des bannières', 'La réserve', 'La galerie effondrée', 'L’antre de Vharn'],
     waves: [
       ['squelette', 'squelette', 'squelette'],
@@ -83,6 +85,7 @@ export const DUNGEONS: Dungeon[] = [
   {
     name: 'La crypte oubliée', intro: 'Morvath relève les morts. Venez bien équipés.', theme: 'crypte', level: 3,
     hp: 1.35, damage: 1.3, reward: 1.7, unique: 'couronne',
+    tune: [1.69, 1.39, 1.22, 1.17, 1.33],
     rooms: ['Le vestibule', 'L’ossuaire', 'La nef brisée', 'Le trône de Morvath'],
     waves: [
       ['squelette', 'squelette', 'squelette', 'squelette'],

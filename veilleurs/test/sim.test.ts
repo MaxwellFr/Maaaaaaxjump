@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraShift, createState, order, step, useSkill } from '../src/sim.ts';
+import { cameraShift, baseRun, createState, order, step, useSkill } from '../src/sim.ts';
 import { SPAN, STATS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
 
@@ -50,7 +50,7 @@ test('la prêtresse soigne un allié blessé', () => {
 });
 
 test('sans aucun ordre, la partie se perd', () => {
-  const s = createState();
+  const s = createState(baseRun(0, ['gardien', 'pretresse']));
   run(s, 300);
   assert.equal(s.status, 'lost');
 });
