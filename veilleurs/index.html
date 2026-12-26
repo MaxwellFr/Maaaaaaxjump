@@ -174,7 +174,7 @@
   .map header h2 { font-size: 20px; }
   #screen .map header button { padding: 2px 12px; font-size: 22px; }
   .chips { position: absolute; top: calc(var(--st) + 8px); right: calc(var(--sr) + 10px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .chips span { display: flex; align-items: center; gap: 5px; background: #2a1608d9; border: 2px solid #0d0805; border-radius: 20px; padding: 2px 10px 2px 6px; font-size: 14px; }
+  .chips span { display: flex; align-items: center; gap: 5px; background: #0c1730d9; border: 2px solid #0d0805; border-radius: 20px; padding: 2px 10px 2px 6px; font-size: 14px; }
   .chips svg { width: 17px; height: 17px; color: #8dff7a; } .chips .coin svg { color: #ffd23f; } .chips small { color: #d9c29a; font-size: 11px; }
   #screen .tag { position: absolute; transform: translate(-50%, -30%); display: flex; flex-direction: column; align-items: center; gap: 1px; background: none; border: 0; box-shadow: none; padding: 0; }
   .tag > b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 50%; background: linear-gradient(#e0a45c, #9a6128); border: 2.5px solid #2a1608; box-shadow: inset 0 2px 0 #fff6, 0 3px 0 #0007; font-size: 16px; }
@@ -183,7 +183,7 @@
   #screen .tag:disabled { opacity: 0.85; } .tag:disabled > b { background: linear-gradient(#8b88a0, #55526a); }
   .tag > span { display: flex; } .tag i { width: 15px; height: 15px; color: #3b3450; filter: drop-shadow(0 1px 0 #000); } .tag i.on { color: #ffd23f; } .tag i svg { width: 100%; height: 100%; }
   .tag.chest { pointer-events: none; }
-  .tag.chest .tile { width: 32px; height: 32px; } .tag.chest small { background: #2a1608d9; border-radius: 8px; padding: 0 7px; font-size: 11px; white-space: nowrap; }
+  .tag.chest .tile { width: 32px; height: 32px; } .tag.chest small { background: #0c1730d9; border-radius: 8px; padding: 0 7px; font-size: 11px; white-space: nowrap; }
   .map footer { position: absolute; left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 6px); display: flex; align-items: flex-end; gap: 5px; }
   #screen .nav { position: relative; display: flex; flex-direction: column; align-items: center; padding: 3px 4px 2px; width: 56px; }
   #screen .nav svg { width: 27px; height: 27px; filter: drop-shadow(0 2px 0 #000a); color: #ffd978; }
@@ -214,14 +214,13 @@
   #screen .act.green, #screen .fight { background: linear-gradient(#7fe04a, #2e9a22); }
   #screen header [data-close] { background: linear-gradient(#ff6a50, #c32b1c); min-width: 40px; font-size: 18px; }
   #screen button:disabled, #screen .act:disabled { background: linear-gradient(#a59a8c, #6f665c); opacity: 0.75; }
-  #screen { background: radial-gradient(ellipse at 50% 0, #8a5530, #4a2a17 75%); color: #fff; }
-  #screen[data-title=carte] { background: none; }
-  #screen[data-title^=Qu] { background: #0b1a2ccc; }
+  #screen { background: linear-gradient(#10254acc, #0a1530e6); backdrop-filter: blur(5px) saturate(1.2); -webkit-backdrop-filter: blur(5px) saturate(1.2); color: #fff; }
+  #screen[data-title=carte] { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #screen header { border-bottom: 3px solid #2a1608; margin-bottom: 6px; padding-bottom: 7px; }
-  #screen nav .tab, #screen .subtabs button { background: linear-gradient(#a56c3e, #744424); box-shadow: inset 0 2px 0 #fff3, 0 2px 0 #2a1608; }
+  #screen nav .tab, #screen .subtabs button { background: linear-gradient(#4a6fa8, #2c4672); box-shadow: inset 0 2px 0 #fff3, 0 2px 0 #2a1608; }
   #screen nav .tab.on, #screen .subtabs button.on { background: linear-gradient(#fff0cb, #e5c48a); color: #4a2a12; text-shadow: none; border-color: #2a1608; }
-  .map footer .nav, #screen .nav { background: linear-gradient(#8a5a34, #5a3418); }
-  #screen .map header button { background: linear-gradient(#a56c3e, #744424); }
+  .map footer .nav, #screen .nav { background: linear-gradient(#3f5f96, #243b66); }
+  #screen .map header button { background: linear-gradient(#4a6fa8, #2c4672); }
   #screen .detail, .card, .quest, #cards button { background: linear-gradient(#f6e3bb, #e3c58e); color: #4a2a12; text-shadow: none; border: 2.5px solid #2a1608; border-radius: 12px; box-shadow: inset 0 0 14px #a8743a66, 0 3px 0 #2a1608; }
   #screen .detail .dim, .card .dim, .quest small, .head small, #cards button > span:last-child { color: #8a6236; }
   #screen .detail .next { color: #2c7d14; } #screen .detail .gold { color: #9a5b00; }
@@ -240,9 +239,9 @@
   .tile:has(u) svg { margin-bottom: 11px; width: 66%; height: 66%; }
   .tile.huge { width: 110px; height: 110px; border-width: 4px; } .tile.huge u { font-size: 13px; line-height: 20px; }
   .bag { align-content: flex-start; }
-  #labels button { background: linear-gradient(#8a5a34, #5a3418); border-color: #2a1608; }
+  #labels button { background: linear-gradient(#3f5f96, #243b66); border-color: #2a1608; }
   #labels button.locked { background: linear-gradient(#8b8791, #5a5660); border-color: #2a1608; }
-  #purse, #wave { border: 2px solid #0d0805; border-radius: 20px; background: #2a1608d9; }
+  #purse, #wave { border: 2px solid #0d0805; border-radius: 20px; background: #0c1730d9; }
   /* Quêtes */
   #screen .quest { display: grid; grid-template-columns: auto 1fr auto 96px; align-items: center; gap: 10px; padding: 6px 10px; flex: none; }
   .quest b { display: block; font-size: 15px; color: #6b3f18; } .quest small { display: block; font-size: 12px; }
@@ -273,6 +272,8 @@
   #screen.defeat { background: radial-gradient(ellipse at 50% 30%, #4b4664, #1c1a2a 75%); }
   .map header { border: 0; padding: 0; margin: 0; }
   #screen .map header { border: 0; padding-bottom: 0; }
+  #app:has(#screen:not([hidden])) #village { visibility: hidden; }
+  #screen.burst, #screen.defeat { backdrop-filter: none; -webkit-backdrop-filter: none; }
 </style>
 </head>
 <body>

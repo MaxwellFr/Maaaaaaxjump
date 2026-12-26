@@ -55,6 +55,6 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 ## Direction graphique
 
 - Tout ce qui représente le monde est en 3D, avec les mêmes packs : village, carte, donjons.
-- Habillage unique : police Lilita, bois pour les menus, parchemin pour les fiches, gros boutons (vert : agir, orange : secondaire, rouge : fermer).
+- Habillage unique : police Lilita, village 3D flouté en bleu nuit derrière les menus, boutons ardoise (pas de fond marron), parchemin pour les fiches, gros boutons (vert : agir, orange : secondaire, rouge : fermer).
 - Butin découvert lot par lot ; rareté écrite sur les objets du sac.
 - Quêtes quotidiennes : elles repartent chaque jour.

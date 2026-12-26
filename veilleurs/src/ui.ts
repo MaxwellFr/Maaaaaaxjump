@@ -262,7 +262,7 @@ export function showQuests(save: P.Save, actions: Actions) {
     const button = claimed ? '<span class="ok">Fait ✓</span>'
       : P.canClaim(save, q) ? `<button class="act green" data-claim="${q.id}">Obtenir</button>`
       : `<button class="act" data-goto="${q.go}">Y aller</button>`;
-    return `<article class="quest ${claimed ? 'done' : ''}">${tile(q.glyph, '#8a5a2e')}
+    return `<article class="quest ${claimed ? 'done' : ''}">${tile(q.glyph, '#3f5f96')}
       <div><b>${q.name}</b><small>${q.text}</small><span class="gauge"><i style="width:${(done / q.goal) * 100}%"></i><em>${done}/${q.goal}</em></span></div>
       <strong>${q.gold}${svg('piece')}</strong>${button}</article>`;
   }).join('');
