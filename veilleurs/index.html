@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>La Brigade</title>
-<meta name="claude:search" content="La Brigade est un jeu de combat tactique en 3D low-poly : on dirige des cuisiniers au doigt contre des légumes en colère. Glisser pour attaquer, soigner ou se déplacer, avec des vagues et un boss.">
+<title>Les Veilleurs de Cendreval</title>
+<meta name="claude:search" content="Les Veilleurs de Cendreval est un jeu de combat tactique fantasy médiévale en 3D low-poly : on dirige au doigt un gardien, une prêtresse, un mage et une rôdeuse contre des gobelins, des orcs et un dragon.">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: #2b2430; color: #fff; font: 15px/1.45 system-ui, sans-serif; }
@@ -18,12 +18,13 @@
   #top { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 10px); right: calc(env(safe-area-inset-right) + 10px); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
   #wave { background: #000a; padding: 6px 12px; border-radius: 10px; font-weight: 700; }
   #pause { pointer-events: auto; background: #000a; padding: 6px 14px; }
-  #skills { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 10px); left: 0; right: 0; display: flex; justify-content: center; gap: 12px; pointer-events: none; }
-  #skills button { pointer-events: auto; min-width: 150px; }
+  #skills { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 10px); left: 8px; right: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 150px)); justify-content: center; gap: 8px; pointer-events: none; }
+  #skills button { pointer-events: auto; font-size: 13px; padding: 12px 4px; }
+  @media (orientation: portrait) { #skills { grid-template-columns: repeat(2, minmax(0, 170px)); } }
   #panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
   #panel[hidden] { display: none; }
   #panel div { max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
-  h1 { font-size: 34px; }
+  h1 { font: 700 30px/1.2 Georgia, serif; color: #f2c230; }
 </style>
 </head>
 <body>
@@ -33,7 +34,7 @@
     <svg><line id="line" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" style="display:none"/></svg>
   </div>
   <div id="top"><span id="wave"></span><button id="pause" aria-label="Pause">II</button></div>
-  <div id="skills"><button id="skill-chef"></button><button id="skill-patissiere"></button></div>
+  <div id="skills"><button id="skill-gardien"></button><button id="skill-pretresse"></button><button id="skill-mage"></button><button id="skill-rodeuse"></button></div>
   <div id="panel"><div><h1 id="title"></h1><p id="text"></p><button id="go"></button></div></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

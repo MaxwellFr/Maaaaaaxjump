@@ -32,50 +32,75 @@ function eyes(g: THREE.Object3D, y: number, z: number, gap: number, size: number
 // Modèles originaux faits de formes simples. L'avant est vers +z.
 function build(kind: Kind): THREE.Group {
   const g = new THREE.Group();
-  if (kind === 'chef') {
-    part(g, cyl(0.42, 0.55, 0.85), 0xf4f1ea, 0, 0.5);
-    part(g, box(0.5, 0.55, 0.08), 0xc0392b, 0, 0.45, 0.48);
-    part(g, ball(0.36), 0xe8b58a, 0, 1.2);
-    part(g, box(0.4, 0.09, 0.1), 0x5b3a21, 0, 1.11, 0.33);
-    part(g, cyl(0.25, 0.25, 0.3), 0xffffff, 0, 1.6);
-    part(g, ball(0.36), 0xffffff, 0, 1.86).scale.y = 0.7;
-    eyes(g, 1.28, 0.32, 0.13, 0.05);
-    const lid = part(g, cyl(0.45, 0.45, 0.1, 12), 0x9aa4ad, -0.6, 0.75, 0.3);
-    lid.rotation.x = Math.PI / 2;
-    part(g, ball(0.1), 0x333333, -0.6, 0.75, 0.4);
-    part(g, cyl(0.07, 0.07, 0.7), 0x8a5a2b, 0.6, 0.85, 0.2).rotation.x = 0.7;
-    part(g, ball(0.17), 0x8a5a2b, 0.6, 1.15, 0.45);
-  } else if (kind === 'patissiere') {
-    part(g, cone(0.52, 0.95), 0xf29bb4, 0, 0.5);
-    part(g, ball(0.3), 0xc68863, 0, 1.12);
-    part(g, ball(0.34), 0x4a2c1d, 0, 1.2, -0.1);
-    part(g, ball(0.16), 0x4a2c1d, 0, 1.5, -0.2);
-    part(g, cyl(0.3, 0.24, 0.16), 0xfff4e0, 0, 1.45);
-    part(g, ball(0.08), 0xd63a4a, 0, 1.6);
-    eyes(g, 1.15, 0.27, 0.11, 0.045);
-    part(g, cone(0.17, 0.55), 0xfff4e0, 0.45, 0.75, 0.3).rotation.x = -Math.PI / 2;
-  } else if (kind === 'tomate') {
-    part(g, ball(0.45), 0xe0452f, 0, 0.45).scale.y = 0.85;
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const leaf = part(g, cone(0.08, 0.32, 4), 0x3f8f3a, Math.sin(a) * 0.14, 0.86, Math.cos(a) * 0.14);
-      leaf.rotation.set(Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2);
+  const head = (skin: number, y = 1.2) => part(g, ball(0.32), skin, 0, y);
+  if (kind === 'gardien') {
+    part(g, cyl(0.4, 0.5, 0.85), 0x8d9aab, 0, 0.5);
+    part(g, box(0.45, 0.6, 0.08), 0x2f5fa8, 0, 0.5, 0.45);
+    for (const s of [-1, 1]) part(g, ball(0.22, 0), 0xb9c4d2, s * 0.45, 0.95);
+    head(0xe8b58a);
+    part(g, cyl(0.26, 0.36, 0.28), 0xb9c4d2, 0, 1.45);
+    part(g, box(0.08, 0.25, 0.45), 0xc0392b, 0, 1.68);
+    eyes(g, 1.22, 0.3, 0.11, 0.045);
+    part(g, box(0.12, 0.75, 0.6), 0x2f5fa8, -0.62, 0.7, 0.25);
+    part(g, box(0.14, 0.18, 0.18), 0xf2c230, -0.62, 0.75, 0.27);
+    part(g, box(0.09, 0.9, 0.16), 0xdfe6ee, 0.6, 1.15, 0.25);
+    part(g, box(0.34, 0.08, 0.2), 0xf2c230, 0.6, 0.72, 0.25);
+  } else if (kind === 'pretresse') {
+    part(g, cone(0.52, 1.0), 0xf4f0e6, 0, 0.5);
+    part(g, box(0.14, 0.75, 0.06), 0xf2c230, 0, 0.45, 0.34).rotation.x = -0.45;
+    head(0xc68863, 1.14);
+    part(g, ball(0.37), 0xf4f0e6, 0, 1.22, -0.12);
+    eyes(g, 1.16, 0.29, 0.11, 0.045);
+    part(g, cyl(0.05, 0.05, 1.5), 0x8a5a2b, 0.52, 0.8, 0.2);
+    part(g, new THREE.TorusGeometry(0.19, 0.055, 6, 12), 0xf2c230, 0.52, 1.7, 0.2);
+  } else if (kind === 'mage') {
+    part(g, cone(0.52, 1.0), 0x4a3796, 0, 0.5);
+    head(0xe8b58a, 1.12);
+    part(g, cone(0.22, 0.55, 6), 0xdedbe8, 0, 0.82, 0.24).rotation.x = Math.PI;
+    part(g, cyl(0.55, 0.55, 0.07, 10), 0x4a3796, 0, 1.36);
+    part(g, cone(0.33, 0.8), 0x4a3796, 0, 1.78);
+    eyes(g, 1.18, 0.29, 0.11, 0.045);
+    part(g, cyl(0.05, 0.05, 1.5), 0x6b4423, 0.52, 0.8, 0.2);
+    part(g, ball(0.17, 0), 0x8ae0ff, 0.52, 1.65, 0.2);
+  } else if (kind === 'rodeuse') {
+    part(g, cyl(0.3, 0.46, 0.85), 0x3f6b3a, 0, 0.5);
+    part(g, box(0.5, 0.1, 0.55), 0x6b4423, 0, 0.55);
+    head(0xe8b58a);
+    part(g, cone(0.42, 0.6), 0x2d5230, 0, 1.5, -0.1).rotation.x = -0.25;
+    eyes(g, 1.2, 0.29, 0.11, 0.045);
+    const bow = part(g, new THREE.TorusGeometry(0.55, 0.045, 5, 12, Math.PI), 0x8a5a2b, 0.55, 0.85, 0.25);
+    bow.rotation.set(0, -Math.PI / 2, -Math.PI / 2);
+    part(g, cyl(0.12, 0.1, 0.6), 0x6b4423, -0.15, 1.0, -0.42).rotation.z = 0.4;
+  } else if (kind === 'gobelin') {
+    part(g, cyl(0.22, 0.34, 0.55), 0x7a5230, 0, 0.35);
+    head(0x7fae3c, 0.85);
+    for (const s of [-1, 1]) part(g, cone(0.11, 0.45, 4), 0x7fae3c, s * 0.42, 0.95).rotation.z = -s * 1.3;
+    eyes(g, 0.9, 0.3, 0.12, 0.055, true);
+    part(g, cone(0.08, 0.5, 4), 0xc9d1d9, 0.4, 0.6, 0.3).rotation.x = 1.2;
+  } else if (kind === 'orc') {
+    part(g, cyl(0.6, 0.42, 0.95), 0x4d3b2e, 0, 0.55);
+    part(g, ball(0.38), 0x5d8a4a, 0, 1.3);
+    for (const s of [-1, 1]) {
+      part(g, ball(0.27, 0), 0x5d8a4a, s * 0.65, 0.95);
+      part(g, cone(0.06, 0.22, 4), 0xf4f0e6, s * 0.14, 1.18, 0.36);
     }
-    eyes(g, 0.52, 0.42, 0.15, 0.06, true);
-  } else if (kind === 'brocoli') {
-    part(g, cyl(0.28, 0.4, 0.75), 0x9bc46a, 0, 0.4);
-    for (const [x, y, z, r] of [[0, 1.15, 0, 0.45], [-0.38, 0.95, 0, 0.32], [0.38, 0.95, 0, 0.32], [0, 0.98, -0.35, 0.32], [0, 0.98, 0.25, 0.25]])
-      part(g, ball(r), 0x2f7d3a, x, y, z);
-    eyes(g, 0.55, 0.34, 0.13, 0.055, true);
+    eyes(g, 1.38, 0.34, 0.13, 0.055, true);
+    part(g, cyl(0.07, 0.07, 1.2), 0x6b4423, 0.72, 0.9, 0.25);
+    part(g, box(0.1, 0.45, 0.55), 0x9aa4ad, 0.72, 1.4, 0.38);
   } else {
-    part(g, ball(1.05, 2), 0xa4548c, 0, 1.0).scale.y = 0.9;
-    part(g, cone(0.35, 0.7), 0xc98bb5, 0, 2.15);
-    part(g, cyl(0.55, 0.5, 0.25, 10), 0xf2c230, 0, 1.92);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      part(g, cone(0.11, 0.35, 4), 0xf2c230, Math.sin(a) * 0.48, 2.18, Math.cos(a) * 0.48);
+    part(g, ball(1, 1), 0x8c2f2a, 0, 0.9, -0.2).scale.set(1, 0.85, 1.2);
+    part(g, ball(0.6, 1), 0xd9a066, 0, 0.7, 0.45);
+    part(g, cyl(0.3, 0.45, 0.9), 0x8c2f2a, 0, 1.6, 0.6).rotation.x = 0.5;
+    part(g, box(0.7, 0.55, 0.9), 0x8c2f2a, 0, 2.1, 1.0);
+    for (const s of [-1, 1]) {
+      part(g, cone(0.12, 0.6, 5), 0xe9dcc3, s * 0.25, 2.55, 0.75).rotation.x = -0.6;
+      const wing = part(g, cone(0.85, 1.9, 3), 0x5e1f26, s * 1.35, 1.65, -0.4);
+      wing.rotation.z = -s * 1.1;
+      wing.scale.z = 0.15;
+      for (const z of [0.5, -0.8]) part(g, cyl(0.2, 0.26, 0.5), 0x6d231f, s * 0.7, 0.25, z);
     }
-    eyes(g, 1.15, 1.0, 0.33, 0.12, true);
+    part(g, cone(0.35, 1.6, 6), 0x8c2f2a, 0, 0.6, -1.7).rotation.x = -1.75;
+    for (const s of [-1, 1]) part(g, ball(0.09), 0xffd23f, s * 0.25, 2.25, 1.45);
   }
   return g;
 }
@@ -97,24 +122,31 @@ export function createView(host: HTMLElement) {
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
   scene.add(sun);
 
-  // Cuisine : carrelage, plans de travail, marmites.
+  // Ruines : dalles de pierre, herbe, remparts, torches.
   const W = ARENA.x + 1, D = ARENA.z + 1;
+  const ground = new THREE.Mesh(box(60, 0.2, 60), mat(0x34492f));
+  ground.position.y = -0.22;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const stones = [0x8b877e, 0x7f7b73, 0x97928a];
   for (let x = -W; x < W; x += 1) {
     for (let z = -D; z < D; z += 1) {
-      const tile = new THREE.Mesh(box(1, 0.2, 1), mat((Math.round(x + z) & 1) === 0 ? 0xe9dcc3 : 0xcdb99a));
+      const tile = new THREE.Mesh(box(0.96, 0.2, 0.96), mat(stones[Math.abs(Math.floor(x * 7 + z * 13)) % 3]));
       tile.position.set(x + 0.5, -0.1, z + 0.5);
       tile.receiveShadow = true;
       scene.add(tile);
     }
   }
-  const counter = (w: number, d: number, x: number, z: number) => {
-    part(scene, box(w, 0.8, d), 0x7a4f35, x, 0.4, z);
-    part(scene, box(w + 0.1, 0.15, d + 0.1), 0xd9d4cc, x, 0.87, z);
-  };
-  counter(W * 2, 0.9, 0, -D - 0.5);
-  for (const x of [-6, -2, 2.5, 6.5]) {
-    part(scene, cyl(0.45, 0.4, 0.6, 10), 0x8d98a3, x, 1.25, -D - 0.5);
-    part(scene, ball(0.12), 0x333333, x, 1.62, -D - 0.5);
+  for (let x = -W; x <= W; x += 1.2) part(scene, box(1.1, Math.round(x * 3) % 4 === 0 ? 1.7 : 1.2, 0.8), 0x6e6a66, x, 0.6, -D - 0.5);
+  for (const x of [-7, -2.4, 2.4, 7]) {
+    part(scene, cyl(0.3, 0.38, 2.2), 0x5c5955, x, 1.1, -D - 0.1);
+    part(scene, cone(0.24, 0.55, 6), 0xffa62b, x, 2.5, -D - 0.1);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = -15 + (i % 13) * 2.5;
+    const z = i < 13 ? -D - 3 - (i % 3) : D + 3.5 + (i % 3);
+    part(scene, cyl(0.15, 0.2, 0.6), 0x5b3a21, x, 0.3, z);
+    part(scene, cone(0.8, 1.8, 6), 0x2f5c38, x, 1.4, z);
   }
 
   const meshes = new Map<number, THREE.Group>();
@@ -129,6 +161,7 @@ export function createView(host: HTMLElement) {
   slam.position.y = 0.03;
   scene.add(slam);
   const sparks: { mesh: THREE.Mesh; life: number }[] = [];
+  const bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   const sparkGeo = ball(0.14, 0);
 
   function resize() {
@@ -181,14 +214,28 @@ export function createView(host: HTMLElement) {
       (slam.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.2 * Math.sin(time * 18);
     }
     for (const fx of s.fx) {
-      const n = fx.type === 'slam' ? 14 : 3;
+      if (fx.type === 'bolt') {
+        const mesh = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: fx.color }));
+        scene.add(mesh);
+        bolts.push({ mesh, from: new THREE.Vector3(fx.x, 1.1, fx.z), to: new THREE.Vector3(fx.tx, 0.8, fx.tz), t: 0 });
+        continue;
+      }
+      const big = fx.type === 'slam' || fx.type === 'fire';
+      const n = fx.type === 'slam' ? 16 : big ? 8 : 3;
       for (let i = 0; i < n; i++) {
-        const mesh = new THREE.Mesh(sparkGeo, mat(fx.type === 'heal' ? 0x6dff8a : fx.type === 'slam' ? 0xa4548c : 0xffd23f));
+        const color = fx.type === 'heal' ? 0x6dff8a : big ? (i % 2 ? 0xff5a1f : 0xffb02e) : 0xffd23f;
+        const mesh = new THREE.Mesh(sparkGeo, mat(color));
         const spread = fx.type === 'slam' ? SLAM.radius * 1.6 : 1;
         mesh.position.set(fx.x + (Math.random() - 0.5) * spread, 0.6 + Math.random(), fx.z + (Math.random() - 0.5) * spread);
         scene.add(mesh);
         sparks.push({ mesh, life: 0.4 });
       }
+    }
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i];
+      b.t += dt / 0.18;
+      b.mesh.position.lerpVectors(b.from, b.to, Math.min(1, b.t));
+      if (b.t >= 1) { scene.remove(b.mesh); (b.mesh.material as THREE.Material).dispose(); bolts.splice(i, 1); }
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const p = sparks[i];
@@ -211,7 +258,7 @@ export function createView(host: HTMLElement) {
     ray.setFromCamera(new THREE.Vector2((px / host.clientWidth) * 2 - 1, 1 - (py / host.clientHeight) * 2), camera);
     return ray.ray.intersectPlane(floor, new THREE.Vector3());
   }
-  const height = (u: Unit) => (u.kind === 'oignon' ? 2.7 : u.kind === 'tomate' ? 1.2 : 2.1);
+  const height = (u: Unit) => (u.kind === 'dragon' ? 3 : u.kind === 'gobelin' ? 1.4 : u.kind === 'mage' ? 2.4 : 2.1);
 
   return { resize, sync, toScreen, toGround, height };
 }

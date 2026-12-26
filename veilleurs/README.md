@@ -1,6 +1,6 @@
-# La Brigade (prototype)
+# Les Veilleurs de Cendreval (prototype)
 
-Combats tactiques en 3D low-poly : glisse le doigt d'un cuisinier vers un légume pour
+Combats tactiques fantasy en 3D low-poly : glisse le doigt d'un héros vers un ennemi pour
 attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 
     npm i

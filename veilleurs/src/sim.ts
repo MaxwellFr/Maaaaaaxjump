@@ -1,4 +1,4 @@
-import { ARENA, SKILLS, SLAM, STATS, WAVES } from './config.ts';
+import { ARENA, POWER, SKILLS, SLAM, STATS, WAVES } from './config.ts';
 import type { HeroKind, Kind } from './config.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
@@ -17,9 +17,12 @@ export interface Unit {
   acted: number;      // > 0 juste après une action (animation)
 }
 
-export interface Fx { type: 'hit' | 'heal' | 'slam'; x: number; z: number }
+export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number }
+
+export const VERSION = 2; // change quand l’état sauvegardé devient incompatible
 
 export interface State {
+  v: number;
   units: Unit[];
   wave: number;
   nextId: number;
@@ -46,9 +49,9 @@ function spawnWave(s: State) {
 }
 
 export function createState(): State {
-  const s: State = { units: [], wave: 0, nextId: 1, pause: 0, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
-  spawn(s, 'chef', -3, -0.8, true).facing = Math.PI / 2;
-  spawn(s, 'patissiere', -5.5, 1.2, true).facing = Math.PI / 2;
+  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, pause: 0, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+  const party: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]];
+  for (const [kind, x, z] of party) spawn(s, kind, x, z, true).facing = Math.PI / 2;
   spawnWave(s);
   return s;
 }
@@ -71,9 +74,21 @@ export function order(s: State, heroId: number, o: Order) {
 export function useSkill(s: State, kind: HeroKind): boolean {
   const hero = s.units.find(u => u.kind === kind && alive(u));
   if (!hero || hero.skill > 0 || s.status !== 'playing') return false;
+  const foes = s.units.filter(u => !u.hero && alive(u));
+  // Ne pas gaspiller un sort offensif quand il n’y a personne.
+  if ((kind === 'mage' || kind === 'rodeuse') && !foes.length) return false;
   hero.skill = SKILLS[kind].cooldown;
-  if (kind === 'chef') s.taunt = SKILLS.chef.duration;
-  else for (const h of s.units.filter(u => u.hero && alive(u))) heal(s, h, SKILLS.patissiere.amount);
+  hero.acted = 0.25;
+  if (kind === 'gardien') s.taunt = POWER.tauntSeconds;
+  if (kind === 'pretresse') for (const h of s.units.filter(u => u.hero && alive(u))) heal(s, h, POWER.heal);
+  if (kind === 'mage') for (const f of foes) { hurt(s, f, POWER.fire); s.fx.push({ type: 'fire', x: f.x, z: f.z }); }
+  if (kind === 'rodeuse') {
+    const o = hero.order;
+    const chosen = o?.type === 'target' ? foes.find(f => f.id === o.id) : undefined;
+    const target = chosen ?? foes.reduce((a, b) => (b.hp > a.hp ? b : a));
+    s.fx.push({ type: 'bolt', x: hero.x, z: hero.z, tx: target.x, tz: target.z, color: 0xff8a2a });
+    hurt(s, target, POWER.pierce);
+  }
   return true;
 }
 
@@ -106,6 +121,7 @@ function engage(s: State, u: Unit, t: Unit, dt: number) {
     if (t.hp >= STATS[t.kind].hp) return;
     heal(s, t, st.heal ?? 0);
   } else hurt(s, t, st.damage);
+  if (st.bolt !== undefined) s.fx.push({ type: 'bolt', x: u.x, z: u.z, tx: t.x, tz: t.z, color: st.bolt });
   u.timer = st.cooldown;
   u.acted = 0.25;
 }
@@ -140,15 +156,15 @@ function heroStep(s: State, u: Unit, dt: number) {
 
 function enemyStep(s: State, u: Unit, dt: number) {
   const heroes = s.units.filter(h => h.hero && alive(h));
-  const chef = heroes.find(h => h.kind === 'chef');
-  const healer = heroes.find(h => h.kind === 'patissiere');
-  // Les tomates foncent sur la pâtissière : au chef de la protéger.
-  const target = (s.taunt > 0 && chef) || (u.kind === 'tomate' && healer) || nearest(u, heroes);
+  const guard = heroes.find(h => h.kind === 'gardien');
+  const healer = heroes.find(h => h.kind === 'pretresse');
+  // Les gobelins foncent sur la prêtresse : au gardien de la protéger.
+  const target = (s.taunt > 0 && guard) || (u.kind === 'gobelin' && healer) || nearest(u, heroes);
   if (target) engage(s, u, target, dt);
 }
 
 function bossSlam(s: State, dt: number) {
-  const boss = s.units.find(u => u.kind === 'oignon' && alive(u));
+  const boss = s.units.find(u => u.kind === 'dragon' && alive(u));
   if (!boss) { s.slam = null; return; }
   if (s.slam) {
     s.slam.t -= dt;
@@ -204,7 +220,7 @@ export function step(s: State, dt: number) {
   s.pause = Math.max(0, s.pause - dt);
   if (s.pause === 0) {
     s.wave++;
-    // Entre deux vagues, la brigade reprend son souffle (et se relève).
+    // Entre deux vagues, le groupe reprend son souffle (et se relève).
     for (const h of s.units) if (h.hero) h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
     spawnWave(s);
   }

@@ -1,6 +1,6 @@
 import { SKILLS, STATS, WAVES } from './config.ts';
 import type { HeroKind } from './config.ts';
-import { createState, order, step, useSkill } from './sim.ts';
+import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
 
@@ -15,7 +15,7 @@ const stage = $('stage');
 const view = createView($('scene'));
 const line = $<SVGLineElement>('line');
 const bars = new Map<number, HTMLElement>();
-const skills: HeroKind[] = ['chef', 'patissiere'];
+const skills = Object.keys(SKILLS) as HeroKind[];
 
 let state: State = createState();
 let mode: 'menu' | 'play' | 'pause' | 'end' = 'menu';
@@ -75,7 +75,7 @@ function show(next: typeof mode, title = '', text = '', button = '') {
   $('go').textContent = button;
 }
 
-const showMenu = () => show('menu', 'La Brigade', 'Glisse ton doigt d’un cuisinier vers un légume pour attaquer, vers un allié pour soigner, vers le sol pour te déplacer. Les tomates visent Praline : protège-la !', 'Au fourneau !');
+const showMenu = () => show('menu', 'Les Veilleurs de Cendreval', 'Glisse ton doigt d’un héros vers un ennemi pour attaquer, vers le sol pour te déplacer. Sœur Ysolde soigne les alliés vers qui tu la glisses. Les gobelins la visent : protège-la !', 'Aux armes !');
 const showPause = () => show('pause', 'Pause', '', 'Reprendre');
 
 $('go').addEventListener('click', () => {
@@ -112,7 +112,7 @@ function hud() {
     const wait = hero.hp <= 0 ? ' (K.O.)' : hero.skill > 0 ? ` ${Math.ceil(hero.skill)} s` : '';
     b.textContent = SKILLS[kind].label + wait;
   }
-  $('wave').textContent = `Service ${state.wave + 1} / ${WAVES.length}`;
+  $('wave').textContent = `Vague ${state.wave + 1} / ${WAVES.length}`;
 
   const hero = drag && state.units.find(u => u.id === drag!.id);
   line.style.display = hero ? '' : 'none';
@@ -137,8 +137,8 @@ function frame(now: number) {
   if (mode === 'play') {
     acc += dt;
     while (acc >= STEP) { step(state, STEP); fx.push(...state.fx); state.fx = []; acc -= STEP; }
-    if (state.status === 'won') show('end', 'Service réussi !', 'La cuisine est sauvée. Le Roi Oignon finit en soupe.', 'Rejouer');
-    if (state.status === 'lost') show('end', 'Cuisine envahie…', `La brigade est tombée au service ${state.wave + 1}.`, 'Réessayer');
+    if (state.status === 'won') show('end', 'Victoire !', 'Vharn le Cendré est tombé. Cendreval est sauvée.', 'Rejouer');
+    if (state.status === 'lost') show('end', 'Les ruines sont perdues…', `Les Veilleurs sont tombés à la vague ${state.wave + 1}.`, 'Réessayer');
   }
   state.fx = fx;
   view.sync(state, selected, mode === 'play' ? dt : 0, now / 1000);
@@ -149,7 +149,7 @@ function frame(now: number) {
 
 function boot(saved: unknown) {
   const old = saved as State | undefined;
-  if (old?.units) { state = old; showPause(); } else showMenu();
+  if (old?.v === VERSION) { state = old; showPause(); } else showMenu();
   view.resize();
   addEventListener('resize', view.resize);
   requestAnimationFrame(frame);
