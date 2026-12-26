@@ -10,6 +10,8 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 
 - `src/config.ts` : héros, ennemis, vagues (à modifier pour équilibrer)
 - `src/themes.ts` : ambiances de donjon (une par niveau)
+- `src/progress.ts` : sauvegarde, niveaux, talents, équipement, forge
+- `src/village.ts`, `src/ui.ts` : village et écrans
 - `src/sim.ts` : règles du jeu, sans affichage
 - `src/render.ts` : scène 3D, animations et effets
 - `src/dragon.ts` : modèle et animations du dragon

@@ -1,10 +1,15 @@
-import { SKILLS, STAGES, STATS, TRAVEL, WAVES } from './config.ts';
+import * as THREE from 'three';
+import { DUNGEONS, SKILLS, TRAVEL } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
+import { createVillage } from './village.ts';
+import type { Building } from './village.ts';
 import { loadModels } from './models.ts';
 import { ICONS } from './icons.ts';
+import * as P from './progress.ts';
+import * as ui from './ui.ts';
 
 declare global {
   interface Window {
@@ -15,15 +20,126 @@ declare global {
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const stage = $('stage');
 let view: ReturnType<typeof createView>;
+let village: ReturnType<typeof createVillage>;
 const line = $<SVGLineElement>('line');
 const bars = new Map<number, HTMLElement>();
 const skills = Object.keys(SKILLS) as HeroKind[];
 
+// --- Sauvegarde : dans le navigateur de cet appareil.
+const KEY = 'cendreval.save';
+function readStore(): string | null {
+  try { return localStorage.getItem(KEY); } catch { return null; }
+}
+let save = P.parseSave(readStore());
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* stockage indisponible */ }
+}
+
+// village : accueil ; screen : une fenêtre par-dessus ; play / pause : en expédition.
+let mode: 'loading' | 'village' | 'screen' | 'play' | 'pause' = 'loading';
 let state: State = createState();
-let mode: 'menu' | 'play' | 'pause' | 'end' = 'menu';
 let selected: number | null = null;
 let drag: { id: number; pointer: number; x: number; y: number } | null = null;
 
+// Le jeu est toujours à l'horizontale : sur un écran tenu debout, on le fait pivoter.
+let rotated = false;
+function layout() {
+  rotated = innerHeight > innerWidth;
+  const app = $('app');
+  app.classList.toggle('rotated', rotated);
+  app.style.width = `${rotated ? innerHeight : innerWidth}px`;
+  app.style.height = `${rotated ? innerWidth : innerHeight}px`;
+  app.style.transform = rotated ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+  view?.resize();
+  village?.resize();
+}
+// Convertit la position du doigt dans le repère du jeu.
+const local = (e: PointerEvent) => (rotated ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+
+// --- Navigation
+function setMode(next: typeof mode) {
+  mode = next;
+  drag = null;
+  const inRun = next === 'play' || next === 'pause';
+  $('app').dataset.scene = inRun ? 'run' : 'village';
+  $('panel').hidden = next !== 'pause' && next !== 'loading';
+}
+
+function goVillage() {
+  ui.hide();
+  setMode('village');
+  bars.forEach(b => b.remove());
+  bars.clear();
+  $('place').textContent = '';
+}
+
+const actions: ui.Actions = {
+  close: goVillage,
+  changed: persist,
+  start(dungeon) {
+    ui.hide();
+    view.reset();
+    state = createState(P.runFor(save, dungeon));
+    selected = null;
+    setMode('play');
+  },
+};
+
+// Fin d'expédition (victoire, défaite ou abandon) : les récompenses sont données une seule fois.
+function finish() {
+  const won = state.status === 'won';
+  const rooms = won ? DUNGEONS[state.dungeon].waves.length : state.wave;
+  const prize = P.reward(save, state.dungeon, rooms, won);
+  persist();
+  setMode('screen');
+  ui.showReward(won, state.dungeon, rooms, prize, actions);
+}
+
+function showPause() {
+  setMode('pause');
+  $('title').textContent = 'Pause';
+  $('text').textContent = 'Abandonner garde les récompenses des salles déjà nettoyées.';
+  $('go').textContent = 'Reprendre';
+  $('legend').hidden = false;
+  $('quit').hidden = false;
+}
+
+const LABELS: Record<Building, string> = { donjons: 'Donjons', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
+function openBuilding(b: Building) {
+  if (mode !== 'village') return;
+  if (b === 'taverne' || b === 'autel') return;
+  if (b === 'forge' && P.playerLevel(save) < P.UNLOCK.forge) return;
+  setMode('screen');
+  if (b === 'donjons') ui.showMap(save, actions);
+  if (b === 'heros') ui.showHeroes(save, actions);
+  if (b === 'forge') ui.showForge(save, actions);
+}
+for (const b of Object.keys(LABELS) as Building[]) {
+  const label = document.createElement('button');
+  label.id = `b-${b}`;
+  label.addEventListener('click', () => openBuilding(b));
+  $('labels').appendChild(label);
+}
+
+function villageHud() {
+  const level = P.playerLevel(save);
+  const next = P.PLAYER_LEVELS[level];
+  $('purse').textContent = `Niveau ${level}${next ? ` · ${save.xp}/${next} XP` : ''} · ${save.gold} or`;
+  for (const b of Object.keys(LABELS) as Building[]) {
+    const el = $<HTMLButtonElement>(`b-${b}`);
+    const p = village.anchor(b);
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y}px`;
+    const soon = b === 'taverne' || b === 'autel';
+    const locked = b === 'forge' && level < P.UNLOCK.forge;
+    const news = b === 'heros' && P.HEROES.some(h => P.freePoints(save, h) > 0);
+    el.className = soon || locked ? 'locked' : news ? 'news' : '';
+    const text = soon ? `${LABELS[b]} · bientôt` : locked ? `${LABELS[b]} · niveau ${P.UNLOCK.forge}` : LABELS[b];
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
+
+// --- Commandes en combat
 // Cible la plus proche du doigt, avec une marge confortable.
 function pick(px: number, py: number, filter: (u: Unit) => boolean): Unit | undefined {
   let best: Unit | undefined, bestD = 44;
@@ -37,20 +153,6 @@ function pick(px: number, py: number, filter: (u: Unit) => boolean): Unit | unde
   }
   return best;
 }
-
-// Le jeu est toujours à l'horizontale : sur un écran tenu debout, on le fait pivoter.
-let rotated = false;
-function layout() {
-  rotated = innerHeight > innerWidth;
-  const app = $('app');
-  app.classList.toggle('rotated', rotated);
-  app.style.width = `${rotated ? innerHeight : innerWidth}px`;
-  app.style.height = `${rotated ? innerWidth : innerHeight}px`;
-  app.style.transform = rotated ? `translateX(${innerWidth}px) rotate(90deg)` : '';
-  view?.resize();
-}
-// Convertit la position du doigt dans le repère du jeu.
-const local = (e: PointerEvent) => (rotated ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
 
 function command(heroId: number, px: number, py: number) {
   const target = pick(px, py, u => u.id !== heroId);
@@ -83,32 +185,27 @@ stage.addEventListener('pointerup', e => {
 });
 stage.addEventListener('pointercancel', () => (drag = null));
 
-function show(next: typeof mode, title = '', text = '', button = '') {
-  mode = next;
-  drag = null;
-  $('panel').hidden = next === 'play';
-  $('legend').hidden = next !== 'pause';
-  $('quit').hidden = next !== 'pause' && next !== 'end';
-  $('title').textContent = title;
-  $('text').textContent = text;
-  $('go').textContent = button;
-}
-
-const showMenu = () => show('menu', 'Les Veilleurs de Cendreval', 'Glisse ton doigt d’un héros vers un ennemi pour attaquer, vers le sol pour te déplacer. Sœur Ysolde soigne les alliés vers qui tu la glisses. Les squelettes la visent : protège-la !', 'Aux armes !');
-const showPause = () => show('pause', 'Pause', '', 'Reprendre');
-
-$('go').addEventListener('click', () => {
-  if (mode === 'end') { state = createState(); selected = null; view.reset(); }
-  show('play');
-});
+$('go').addEventListener('click', () => { if (mode === 'pause') setMode('play'); });
 $('pause').addEventListener('click', () => { if (mode === 'play') showPause(); });
-// Abandonne la partie et revient à l'accueil.
-$('quit').addEventListener('click', () => {
-  state = createState();
-  selected = null;
-  view.reset();
-  showMenu();
+$('quit').addEventListener('click', () => { if (mode === 'pause') finish(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
+for (const kind of skills) $(`skill-${kind}`).addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
+
+// Effacer la progression : deux touchers pour éviter un accident.
+let armed = 0;
+$('reset').addEventListener('click', () => {
+  if (Date.now() - armed > 3000) {
+    armed = Date.now();
+    $('reset').textContent = 'Toucher encore pour tout effacer';
+    setTimeout(() => ($('reset').textContent = 'Recommencer'), 3000);
+    return;
+  }
+  armed = 0;
+  save = P.newSave();
+  persist();
+  $('reset').textContent = 'Recommencer';
 });
+
 // Plein écran, sur les appareils qui l'autorisent (pas l'iPhone).
 if (document.fullscreenEnabled) {
   $('full').hidden = false;
@@ -122,12 +219,10 @@ for (const kind of skills) {
   b.style.setProperty('--hero', ICONS[kind].color);
   b.setAttribute('aria-label', SKILLS[kind].label);
   b.innerHTML = `${ICONS[kind].art}<span></span>`;
-  const item = document.createElement('li');
-  item.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
-  $('legend').appendChild(item);
+  const itemEl = document.createElement('li');
+  itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
+  $('legend').appendChild(itemEl);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
-for (const kind of skills) $(`skill-${kind}`).addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
 
 function hud() {
   const seen = new Set<number>();
@@ -144,7 +239,7 @@ function hud() {
     }
     const p = view.toScreen(u.x, view.height(u), u.z);
     bar.style.transform = `translate(${p.x}px, ${p.y}px)`;
-    (bar.firstChild as HTMLElement).style.width = `${(u.hp / STATS[u.kind].hp) * 100}%`;
+    (bar.firstChild as HTMLElement).style.width = `${(u.hp / state.stats[u.kind].hp) * 100}%`;
   }
   for (const [id, bar] of bars) if (!seen.has(id)) { bar.remove(); bars.delete(id); }
 
@@ -152,15 +247,16 @@ function hud() {
     const hero = state.units.find(u => u.kind === kind)!;
     const b = $<HTMLButtonElement>(`skill-${kind}`);
     b.disabled = hero.hp <= 0 || hero.skill > 0 || state.phase !== 'fight';
-    const left = hero.hp <= 0 ? 1 : hero.skill / SKILLS[kind].cooldown;
+    const left = hero.hp <= 0 ? 1 : hero.skill / state.power[kind].cooldown;
     b.style.setProperty('--left', `${left * 360}deg`);
     b.lastElementChild!.textContent = hero.hp <= 0 ? 'K.O.' : hero.skill > 0 ? `${Math.ceil(hero.skill)}` : '';
   }
-  $('wave').textContent = `Vague ${state.wave + 1} / ${WAVES.length}`;
+  const dungeon = DUNGEONS[state.dungeon];
+  $('wave').textContent = `Salle ${state.wave + 1} / ${dungeon.waves.length}`;
 
   // Annonce entre deux salles.
   const resting = state.pan > 0 && state.travel < TRAVEL.rest;
-  $('place').textContent = state.phase !== 'travel' ? '' : resting ? 'Salle nettoyée !' : STAGES[state.wave];
+  $('place').textContent = state.phase !== 'travel' ? '' : resting ? 'Salle nettoyée !' : dungeon.rooms[state.wave];
 
   const hero = drag && state.units.find(u => u.id === drag!.id);
   line.style.display = hero ? '' : 'none';
@@ -199,35 +295,50 @@ function frame(now: number) {
   if (mode === 'play') {
     acc += dt;
     while (acc >= STEP) { step(state, STEP); acc -= STEP; }
-    if (state.status === 'won') show('end', 'Victoire !', 'Vharn le Cendré est tombé. Cendreval est sauvée.', 'Rejouer');
-    if (state.status === 'lost') show('end', 'Les ruines sont perdues…', `Les Veilleurs sont tombés à la vague ${state.wave + 1}.`, 'Réessayer');
   }
-  view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
-  numbers();
-  state.fx = [];
-  hud();
+  if (mode === 'play' || mode === 'pause') {
+    view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
+    numbers();
+    state.fx = [];
+    hud();
+    if (mode === 'play' && state.status !== 'playing') finish();
+  } else {
+    village.render();
+    villageHud();
+  }
   requestAnimationFrame(frame);
 }
+
+interface Snapshot { save?: P.Save; run?: State }
 
 async function boot(saved: unknown) {
   layout();
   addEventListener('resize', layout);
-  const go = $<HTMLButtonElement>('go');
-  show('menu', 'Les Veilleurs de Cendreval', '', 'Chargement…');
-  go.disabled = true;
+  setMode('loading');
+  $('title').textContent = 'Les Veilleurs de Cendreval';
+  $('text').textContent = 'Chargement…';
+  $('go').hidden = true;
   try {
-    view = createView($('scene'), await loadModels());
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    $('scene').appendChild(renderer.domElement);
+    const models = await loadModels();
+    view = createView($('scene'), renderer, models);
+    village = createVillage($('scene'), renderer, models);
   } catch (error) {
     console.error(error);
     $('text').textContent = 'Le jeu n’a pas pu démarrer sur cet appareil. Recharge la page pour réessayer.';
     return;
   }
-  go.disabled = false;
-  const old = saved as State | undefined;
-  if (old?.v === VERSION) { state = old; showPause(); } else showMenu();
+  $('go').hidden = false;
   layout();
+  const old = saved as Snapshot | undefined;
+  if (old?.save) save = P.parseSave(JSON.stringify(old.save));
+  if (old?.run?.v === VERSION) { state = old.run; showPause(); } else goVillage();
   requestAnimationFrame(frame);
 }
-window.claude?.hot?.snapshot?.(() => (mode === 'menu' ? {} : state));
+window.claude?.hot?.snapshot?.(() => ({ save, run: mode === 'play' || mode === 'pause' ? state : undefined }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);

@@ -1,5 +1,5 @@
-import { ARENA, POWER, SKILLS, SLAM, SPAN, STATS, TRAVEL, WAVES } from './config.ts';
-import type { HeroKind, Kind } from './config.ts';
+import { ARENA, DUNGEONS, POWER, SKILLS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
+import type { HeroKind, Kind, Stats } from './config.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
 
@@ -19,7 +19,27 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 6;
+export const VERSION = 7;
+
+// Ce qui change d'une expédition à l'autre : le donjon et la force des héros.
+export interface Run {
+  dungeon: number;
+  stats: Record<Kind, Stats>;
+  power: Record<HeroKind, { skill: number; cooldown: number }>;
+}
+
+export function baseRun(dungeon = 0): Run {
+  const d = DUNGEONS[dungeon];
+  const stats = structuredClone(STATS);
+  for (const kind of ['squelette', 'brute', 'dragon', 'liche'] as const) {
+    stats[kind].hp = Math.round(stats[kind].hp * d.hp);
+    stats[kind].damage = Math.round(stats[kind].damage * d.damage);
+  }
+  const power = Object.fromEntries(
+    (Object.keys(SKILLS) as HeroKind[]).map(k => [k, { skill: POWER[k], cooldown: SKILLS[k].cooldown }]),
+  ) as Run['power'];
+  return { dungeon, stats, power };
+}
 
 // fight : combat ; travel : le groupe marche vers la salle suivante.
 export type Phase = 'fight' | 'travel';
@@ -27,7 +47,7 @@ export type Phase = 'fight' | 'travel';
 // Place de chaque héros à l'entrée d'une salle.
 const PARTY: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]]; // change quand l’état sauvegardé devient incompatible
 
-export interface State {
+export interface State extends Run {
   v: number;
   units: Unit[];
   wave: number;
@@ -44,17 +64,17 @@ export interface State {
 }
 
 function spawn(s: State, kind: Kind, x: number, z: number, hero = false): Unit {
-  const u: Unit = { id: s.nextId++, kind, hero, x, z, hp: STATS[kind].hp, timer: 0.5, skill: 0, order: null, facing: 0, acted: 0 };
+  const u: Unit = { id: s.nextId++, kind, hero, x, z, hp: s.stats[kind].hp, timer: 0.5, skill: 0, order: null, facing: 0, acted: 0 };
   s.units.push(u);
   return u;
 }
 
 // Les ennemis sont déjà en place quand le groupe arrive.
 function spawnWave(s: State) {
-  const wave = WAVES[s.wave];
+  const wave = DUNGEONS[s.dungeon].waves[s.wave];
   wave.forEach((kind, i) => {
     const z = ((i + 0.5) / wave.length - 0.5) * ARENA.z * 1.7;
-    const x = kind === 'dragon' ? 5 : 4.5 - (i % 3) * 1.3 + (s.wave % 2) * (i % 2) * 2.2;
+    const x = isBoss(kind) ? 5 : 4.5 - (i % 3) * 1.3 + (s.wave % 2) * (i % 2) * 2.2;
     spawn(s, kind, x, z).facing = -Math.PI / 2;
   });
 }
@@ -94,7 +114,7 @@ function advance(s: State) {
   s.from = {};
   for (const h of heroes) {
     // En chemin, le groupe reprend son souffle (et se relève).
-    h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
+    h.hp = Math.min(s.stats[h.kind].hp, h.hp + s.stats[h.kind].hp * 0.4);
     h.order = null;
     h.acted = 0;
     h.x -= SPAN; // les coordonnées sont désormais relatives à la nouvelle salle
@@ -104,8 +124,8 @@ function advance(s: State) {
   spawnWave(s);
 }
 
-export function createState(): State {
-  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+export function createState(run: Run = baseRun()): State {
+  const s: State = { ...run, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
   for (const [kind, x, z] of PARTY) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
@@ -124,7 +144,7 @@ export function order(s: State, heroId: number, o: Order) {
   if (o?.type === 'target') {
     const t = s.units.find(u => u.id === o.id && alive(u));
     // Un héros ne peut viser un allié que s'il sait soigner.
-    if (!t || (t.hero && !STATS[hero.kind].heal)) return;
+    if (!t || (t.hero && !s.stats[hero.kind].heal)) return;
   }
   hero.order = o;
 }
@@ -135,24 +155,24 @@ export function useSkill(s: State, kind: HeroKind): boolean {
   const foes = s.units.filter(u => !u.hero && alive(u));
   // Ne pas gaspiller un sort offensif quand il n’y a personne.
   if ((kind === 'mage' || kind === 'rodeuse') && !foes.length) return false;
-  hero.skill = SKILLS[kind].cooldown;
+  hero.skill = s.power[kind].cooldown;
   hero.acted = 0.25;
-  if (kind === 'gardien') s.taunt = POWER.tauntSeconds;
-  if (kind === 'pretresse') for (const h of s.units.filter(u => u.hero && alive(u))) heal(s, h, POWER.heal);
-  if (kind === 'mage') for (const f of foes) { hurt(s, f, POWER.fire); s.fx.push({ type: 'fire', x: f.x, z: f.z }); }
+  if (kind === 'gardien') s.taunt = s.power[kind].skill;
+  if (kind === 'pretresse') for (const h of s.units.filter(u => u.hero && alive(u))) heal(s, h, s.power[kind].skill);
+  if (kind === 'mage') for (const f of foes) { hurt(s, f, s.power[kind].skill); s.fx.push({ type: 'fire', x: f.x, z: f.z }); }
   if (kind === 'rodeuse') {
     const o = hero.order;
     const chosen = o?.type === 'target' ? foes.find(f => f.id === o.id) : undefined;
     const target = chosen ?? foes.reduce((a, b) => (b.hp > a.hp ? b : a));
     s.fx.push({ type: 'bolt', x: hero.x, z: hero.z, tx: target.x, tz: target.z, color: 0xff8a2a });
-    hurt(s, target, POWER.pierce);
+    hurt(s, target, s.power[kind].skill);
   }
   return true;
 }
 
 function heal(s: State, u: Unit, amount: number) {
   const before = u.hp;
-  u.hp = Math.min(STATS[u.kind].hp, u.hp + amount);
+  u.hp = Math.min(s.stats[u.kind].hp, u.hp + amount);
   s.fx.push({ type: 'heal', x: u.x, z: u.z, amount: Math.round(u.hp - before) });
 }
 
@@ -161,10 +181,10 @@ function hurt(s: State, u: Unit, amount: number) {
   s.fx.push({ type: 'hit', x: u.x, z: u.z, amount });
 }
 
-function moveTo(u: Unit, x: number, z: number, dt: number, boost = 1) {
+function moveTo(s: State, u: Unit, x: number, z: number, dt: number) {
   const d = Math.hypot(x - u.x, z - u.z);
   if (d < 0.001) return;
-  const step = Math.min(d, STATS[u.kind].speed * boost * dt);
+  const step = Math.min(d, s.stats[u.kind].speed * dt);
   u.facing = Math.atan2(x - u.x, z - u.z);
   u.x += ((x - u.x) / d) * step;
   u.z += ((z - u.z) / d) * step;
@@ -172,12 +192,12 @@ function moveTo(u: Unit, x: number, z: number, dt: number, boost = 1) {
 
 // S'approche de la cible puis agit dès que la recharge est finie.
 function engage(s: State, u: Unit, t: Unit, dt: number) {
-  const st = STATS[u.kind];
-  if (dist(u, t) > st.range + st.radius + STATS[t.kind].radius) return moveTo(u, t.x, t.z, dt);
+  const st = s.stats[u.kind];
+  if (dist(u, t) > st.range + st.radius + s.stats[t.kind].radius) return moveTo(s, u, t.x, t.z, dt);
   u.facing = Math.atan2(t.x - u.x, t.z - u.z);
   if (u.timer > 0) return;
   if (u.hero === t.hero) {
-    if (t.hp >= STATS[t.kind].hp) return;
+    if (t.hp >= s.stats[t.kind].hp) return;
     heal(s, t, st.heal ?? 0);
   } else hurt(s, t, st.damage);
   if (st.bolt !== undefined) s.fx.push({ type: 'bolt', x: u.x, z: u.z, tx: t.x, tz: t.z, color: st.bolt });
@@ -192,7 +212,7 @@ function nearest(u: Unit, list: Unit[]): Unit | undefined {
 function heroStep(s: State, u: Unit, dt: number) {
   const o = u.order;
   if (o?.type === 'move') {
-    moveTo(u, o.x, o.z, dt);
+    moveTo(s, u, o.x, o.z, dt);
     if (dist(u, o) < 0.05) u.order = null;
     return;
   }
@@ -202,11 +222,11 @@ function heroStep(s: State, u: Unit, dt: number) {
     u.order = null;
   }
   // Sans ordre : réflexes, seulement à portée immédiate.
-  const st = STATS[u.kind];
-  const reach = (t: Unit) => dist(u, t) <= st.range + st.radius + STATS[t.kind].radius + (st.heal ? 0 : 1.2);
+  const st = s.stats[u.kind];
+  const reach = (t: Unit) => dist(u, t) <= st.range + st.radius + s.stats[t.kind].radius + (st.heal ? 0 : 1.2);
   if (st.heal) {
-    const hurtAllies = s.units.filter(t => t.hero && alive(t) && t.hp < STATS[t.kind].hp && reach(t));
-    hurtAllies.sort((a, b) => a.hp / STATS[a.kind].hp - b.hp / STATS[b.kind].hp);
+    const hurtAllies = s.units.filter(t => t.hero && alive(t) && t.hp < s.stats[t.kind].hp && reach(t));
+    hurtAllies.sort((a, b) => a.hp / s.stats[a.kind].hp - b.hp / s.stats[b.kind].hp);
     if (hurtAllies[0]) return engage(s, u, hurtAllies[0], dt);
   }
   const foe = nearest(u, s.units.filter(t => !t.hero && alive(t) && reach(t)));
@@ -223,7 +243,7 @@ function enemyStep(s: State, u: Unit, dt: number) {
 }
 
 function bossSlam(s: State, dt: number) {
-  const boss = s.units.find(u => u.kind === 'dragon' && alive(u));
+  const boss = s.units.find(u => isBoss(u.kind) && alive(u));
   if (!boss) { s.slam = null; return; }
   if (s.slam) {
     s.slam.t -= dt;
@@ -280,6 +300,6 @@ export function step(s: State, dt: number) {
 
   if (!s.units.some(u => u.hero && alive(u))) { s.status = 'lost'; return; }
   if (s.units.some(u => !u.hero)) return;
-  if (s.wave === WAVES.length - 1) { s.status = 'won'; return; }
+  if (s.wave === DUNGEONS[s.dungeon].waves.length - 1) { s.status = 'won'; return; }
   advance(s);
 }

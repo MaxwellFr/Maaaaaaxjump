@@ -21,8 +21,22 @@ import barrel from './assets/barrel_large.glb?inline';
 import crates from './assets/crates_stacked.glb?inline';
 import rubble from './assets/rubble_half.glb?inline';
 import chest from './assets/chest_gold.glb?inline';
+import liche from './assets/liche.glb?inline';
+import village_castle from './assets/village_castle.glb?inline';
+import village_barracks from './assets/village_barracks.glb?inline';
+import village_blacksmith from './assets/village_blacksmith.glb?inline';
+import village_tavern from './assets/village_tavern.glb?inline';
+import village_church from './assets/village_church.glb?inline';
+import village_home_A from './assets/village_home_A.glb?inline';
+import village_home_B from './assets/village_home_B.glb?inline';
+import village_well from './assets/village_well.glb?inline';
+import village_market from './assets/village_market.glb?inline';
+import village_trees_A_large from './assets/village_trees_A_large.glb?inline';
+import village_tree_single_A from './assets/village_tree_single_A.glb?inline';
+import village_mountain_A_grass_trees from './assets/village_mountain_A_grass_trees.glb?inline';
+import village_flag_blue from './assets/village_flag_blue.glb?inline';
 
-const SOURCES = { chevalier, mage, rodeuse, squelette, brute, lame, hache, floor, floorRocks, wall, wallCracked, pillar, bannerBlue, bannerRed, torch, barrel, crates, rubble, chest };
+const SOURCES = { liche, village_castle, village_barracks, village_blacksmith, village_tavern, village_church, village_home_A, village_home_B, village_well, village_market, village_trees_A_large, village_tree_single_A, village_mountain_A_grass_trees, village_flag_blue, chevalier, mage, rodeuse, squelette, brute, lame, hache, floor, floorRocks, wall, wallCracked, pillar, bannerBlue, bannerRed, torch, barrel, crates, rubble, chest };
 export type ModelName = keyof typeof SOURCES;
 export type Models = Record<ModelName, GLTF>;
 

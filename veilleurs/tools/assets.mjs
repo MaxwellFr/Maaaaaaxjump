@@ -36,9 +36,14 @@ await make('Rogue_Hooded.glb', 'rodeuse', { clips: [...hero, '2H_Ranged_Shoot'],
 const foe = ['Idle', 'Running_A', 'Death_C_Skeletons', 'Spawn_Ground_Skeletons', '1H_Melee_Attack_Chop'];
 await make('Skeleton_Minion.glb', 'squelette', { clips: foe });
 await make('Skeleton_Warrior.glb', 'brute', { clips: foe });
+await make('Skeleton_Mage.glb', 'liche', { clips: [...foe.filter(c => c !== '1H_Melee_Attack_Chop'), 'Spellcast_Shoot'] });
 await make('Skeleton_Blade.gltf', 'lame');
 await make('Skeleton_Axe.gltf', 'hache');
 
 for (const prop of ['floor_tile_large', 'floor_tile_large_rocks', 'wall', 'wall_cracked', 'pillar_decorated', 'banner_blue', 'banner_red', 'torch_mounted', 'barrel_large', 'crates_stacked', 'rubble_half'])
   await make(`${prop}.gltf.glb`, prop);
 await make('chest_gold.glb', 'chest_gold');
+// Village (Medieval Hexagon Pack)
+for (const b of ['castle', 'barracks', 'blacksmith', 'tavern', 'church', 'home_A', 'home_B', 'well', 'market'])
+  await make(`building_${b}_blue.gltf`, `village_${b}`);
+for (const d of ['trees_A_large', 'tree_single_A', 'mountain_A_grass_trees', 'flag_blue']) await make(`${d}.gltf`, `village_${d}`);

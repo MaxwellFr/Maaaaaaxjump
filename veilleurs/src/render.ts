@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ARENA, SLAM, SPAN, STAGES, STATS } from './config.ts';
+import { ARENA, DUNGEONS, ROOM_COUNT, SLAM, SPAN, STATS, isBoss } from './config.ts';
 import type { Kind } from './config.ts';
 import { cameraShift } from './sim.ts';
 import type { State, Unit } from './sim.ts';
@@ -18,6 +18,7 @@ interface Look {
   weapon?: ModelName;
   ivory?: boolean;    // robe recolorée pour la prêtresse
   height: number;     // hauteur de la barre de vie
+  glow?: number;      // halo magique du boss
 }
 
 const LOOKS: Record<Exclude<Kind, 'dragon'>, Look> = {
@@ -27,6 +28,7 @@ const LOOKS: Record<Exclude<Kind, 'dragon'>, Look> = {
   rodeuse:   { model: 'rodeuse', scale: 0.84, attack: '2H_Ranged_Shoot', skill: '2H_Ranged_Shoot', height: 2.3 },
   squelette: { model: 'squelette', scale: 0.72, attack: '1H_Melee_Attack_Chop', weapon: 'lame', height: 1.9 },
   brute:     { model: 'brute', scale: 1.05, attack: '1H_Melee_Attack_Chop', weapon: 'hache', height: 2.8 },
+  liche:     { model: 'liche', scale: 1.5, attack: 'Spellcast_Shoot', height: 4.3, glow: 0x7dff4a },
 };
 
 interface Actor {
@@ -84,12 +86,7 @@ function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-export function createView(host: HTMLElement, models: Models) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  host.appendChild(renderer.domElement);
+export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(THEMES.cour.sky);
@@ -105,8 +102,10 @@ export function createView(host: HTMLElement, models: Models) {
 
   // Un seul donjon continu : quatre salles côte à côte, qui débordent largement de l'écran.
   const W = ARENA.x + 1, D = ARENA.z + 1;
-  const LEFT = -36, RIGHT = SPAN * (STAGES.length - 1) + 36;
-  const theme = THEMES.cour;
+  const LEFT = -36, RIGHT = SPAN * (ROOM_COUNT - 1) + 36;
+  let theme = THEMES.cour;
+  let world = new THREE.Group();
+  let flames: THREE.Sprite[] = [];
 
   function prop(name: ModelName, x: number, z: number, opts: { width?: number; y?: number; ry?: number } = {}) {
     const o = models[name].scene.clone();
@@ -120,7 +119,7 @@ export function createView(host: HTMLElement, models: Models) {
       o.position.x += x - centre.x;
       o.position.z += z - centre.z;
     }
-    scene.add(o);
+    world.add(o);
     return o;
   }
   // Les héros occupent |z| <= 4,5 : un objet posé au sol reste au-delà.
@@ -153,78 +152,10 @@ export function createView(host: HTMLElement, models: Models) {
         });
         inst.computeBoundingSphere();
         inst.receiveShadow = true;
-        scene.add(inst);
+        world.add(inst);
       }
     });
   }
-
-  const TILE = 3;
-  const floorPlaces: { x: number; z: number; tint: THREE.Color }[] = [];
-  const rockPlaces: typeof floorPlaces = [];
-  for (let x = LEFT; x < RIGHT; x += TILE) {
-    for (let j = -6; j < 6; j++) {
-      const cx = x + TILE / 2, cz = j * TILE + TILE / 2;
-      const inside = Math.abs(cz) < D;
-      const tint = new THREE.Color(theme.floor).multiplyScalar(inside ? 1 : 0.8);
-      (!inside && Math.abs(Math.round(cx) * 7 + j * 13) % 5 === 0 ? rockPlaces : floorPlaces).push({ x: cx, z: cz, tint });
-    }
-  }
-  repeat('floor', TILE, floorPlaces, 0);
-  repeat('floorRocks', TILE, rockPlaces, -0.02);
-  // Un fond de pierre comble les joints entre les dalles.
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(RIGHT - LEFT, 36), lambert(0x4a4852));
-  base.rotation.x = -Math.PI / 2;
-  base.position.set((LEFT + RIGHT) / 2, -0.08, 0);
-  scene.add(base);
-
-  const walls: typeof floorPlaces = [], cracked: typeof floorPlaces = [];
-  for (let x = LEFT, i = 0; x < RIGHT; x += 3, i++) {
-    const broken = i % 5 === 2;
-    const tint = new THREE.Color(theme.floor);
-    (broken ? cracked : walls).push({ x: x + 1.5, z: -D - 0.5, tint });
-  }
-  repeat('wall', 3, walls);
-  repeat('wallCracked', 3, cracked);
-
-  // Ornements de chaque salle : [modèle, décalage x, z, largeur, hauteur].
-  // Même style partout, éléments différents ; la salle du boss est la plus chargée.
-  type Item = [ModelName, number, number, number, number?];
-  const banner = (name: ModelName, x: number): Item => [name, x, -D, 1.3, 0.5];
-  const ROOMS: Item[][] = [
-    // La cour : des bannières.
-    [banner('bannerBlue', -7.5), banner('bannerRed', -4.5), banner('bannerBlue', -1.5), banner('bannerBlue', 4.5), banner('bannerRed', 7.5),
-      ['crates', -8.6, -4.6, 1.3], ['barrel', 8.6, -4.6, 1.1]],
-    // La réserve : tonneaux et caisses.
-    [banner('bannerBlue', -3), banner('bannerBlue', 3),
-      ['barrel', -8, -4.8, 1.2], ['barrel', -6.7, -5, 1.2], ['barrel', -7.4, -3.9, 1], ['crates', -2, -4.8, 1.5], ['crates', 6, -4.8, 1.6],
-      ['barrel', 7.8, -4.7, 1.2], ['crates', -7.5, 5.8, 1.5], ['barrel', 8, 5.8, 1.2]],
-    // La salle effondrée : piliers et éboulis.
-    [['pillar', -6, -5.2, 1.2], ['pillar', -1.5, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 7.5, -5.2, 1.2],
-      ['rubble', -8.2, -4.2, 2], ['rubble', 0.8, -4.6, 1.6], ['rubble', 8.2, 5.7, 2.4], ['rubble', -7.8, 5.9, 1.8]],
-    // L'antre du dragon : trésor amassé, bannières rouges et ruines.
-    [banner('bannerRed', -7.5), banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5), banner('bannerRed', 7.5),
-      ['pillar', -9, -4.9, 1.3], ['pillar', -3, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 9, -4.9, 1.3],
-      ['chest', -7.2, -4.4, 1.5], ['chest', -5.4, -5, 1.2], ['chest', 5.4, -5, 1.3], ['chest', 7.2, -4.3, 1.7], ['chest', 0, -5.1, 1.4],
-      ['rubble', -8.8, -2.6, 2.2], ['rubble', 10.4, -1.5, 2.6], ['rubble', 10.6, 2.6, 2.4],
-      ['chest', 8.6, 5.6, 1.6], ['chest', -8.6, 5.6, 1.5], ['barrel', -6.8, 6, 1.2], ['crates', 6.6, 6, 1.4]],
-  ];
-  ROOMS.forEach((items, i) => {
-    for (const [model, x, z, width, y] of items) {
-      // Au-delà de x = ±9,5 on est hors de l'arène : rien à dégager.
-      prop(model, i * SPAN + x, y === undefined && Math.abs(x) <= 9.5 ? aside(z, width) : z, { width, y });
-    }
-  });
-  // Passages entre les salles, et fermeture aux deux bouts du donjon.
-  for (let i = -1; i < STAGES.length; i++) {
-    const x = i * SPAN + SPAN / 2;
-    for (const z of [-1, 1]) prop('pillar', x, aside(z, 1.2), { width: 1.2 });
-    prop('barrel', x - 0.9, aside(1, 1.1) + 0.4, { width: 1.1 });
-    prop('crates', x + 1, aside(-1, 1.3), { width: 1.3 });
-  }
-  // Entrée : des rochers de part et d'autre, le chemin reste libre.
-  for (const z of [-1, 1]) prop('rubble', -12.5, aside(z, 2.8), { width: 2.8 });
-  // Fond de l'antre : un éboulis ferme le donjon.
-  for (const z of [-3.4, -0.6, 2.4]) prop('rubble', RIGHT - 36 + 13, z, { width: 2.8, ry: z });
 
   const glow = glowTexture();
   const sprite = (color: number, size: number) => {
@@ -233,16 +164,93 @@ export function createView(host: HTMLElement, models: Models) {
     scene.add(s);
     return s;
   };
-  const flames: THREE.Sprite[] = [];
-  const TORCHES = [[-6, 0, 6], [-6, 0, 6], [-6, 0, 6], [-9, -6, -3, 0, 3, 6, 9]];
-  TORCHES.forEach((xs, i) => {
-    for (const x of xs) {
-      prop('torch', i * SPAN + x, -D, { width: 0.45, y: 1.1 });
-      const flame = sprite(theme.flame, 1.3);
-      flame.position.set(i * SPAN + x, 2.3, -D + 0.45);
-      flames.push(flame);
+
+  // (Re)construit le donjon aux couleurs de son thème.
+  function buildWorld() {
+    scene.remove(world);
+    world = new THREE.Group();
+    scene.add(world);
+    flames = [];
+    const TILE = 3;
+    const floorPlaces: { x: number; z: number; tint: THREE.Color }[] = [];
+    const rockPlaces: typeof floorPlaces = [];
+    for (let x = LEFT; x < RIGHT; x += TILE) {
+      for (let j = -6; j < 6; j++) {
+        const cx = x + TILE / 2, cz = j * TILE + TILE / 2;
+        const inside = Math.abs(cz) < D;
+        const tint = new THREE.Color(theme.floor).multiplyScalar(inside ? 1 : 0.8);
+        (!inside && Math.abs(Math.round(cx) * 7 + j * 13) % 5 === 0 ? rockPlaces : floorPlaces).push({ x: cx, z: cz, tint });
+      }
     }
-  });
+    repeat('floor', TILE, floorPlaces, 0);
+    repeat('floorRocks', TILE, rockPlaces, -0.02);
+    // Un fond de pierre comble les joints entre les dalles.
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(RIGHT - LEFT, 36), lambert(0x4a4852));
+    base.rotation.x = -Math.PI / 2;
+    base.position.set((LEFT + RIGHT) / 2, -0.08, 0);
+    world.add(base);
+
+    const walls: typeof floorPlaces = [], cracked: typeof floorPlaces = [];
+    for (let x = LEFT, i = 0; x < RIGHT; x += 3, i++) {
+      const broken = i % 5 === 2;
+      const tint = new THREE.Color(theme.floor);
+      (broken ? cracked : walls).push({ x: x + 1.5, z: -D - 0.5, tint });
+    }
+    repeat('wall', 3, walls);
+    repeat('wallCracked', 3, cracked);
+
+    // Ornements de chaque salle : [modèle, décalage x, z, largeur, hauteur].
+    // Même style partout, éléments différents ; la salle du boss est la plus chargée.
+    type Item = [ModelName, number, number, number, number?];
+    const banner = (name: ModelName, x: number): Item => [name, x, -D, 1.3, 0.5];
+    const ROOMS: Item[][] = [
+      // La cour : des bannières.
+      [banner('bannerBlue', -7.5), banner('bannerRed', -4.5), banner('bannerBlue', -1.5), banner('bannerBlue', 4.5), banner('bannerRed', 7.5),
+        ['crates', -8.6, -4.6, 1.3], ['barrel', 8.6, -4.6, 1.1]],
+      // La réserve : tonneaux et caisses.
+      [banner('bannerBlue', -3), banner('bannerBlue', 3),
+        ['barrel', -8, -4.8, 1.2], ['barrel', -6.7, -5, 1.2], ['barrel', -7.4, -3.9, 1], ['crates', -2, -4.8, 1.5], ['crates', 6, -4.8, 1.6],
+        ['barrel', 7.8, -4.7, 1.2], ['crates', -7.5, 5.8, 1.5], ['barrel', 8, 5.8, 1.2]],
+      // La salle effondrée : piliers et éboulis.
+      [['pillar', -6, -5.2, 1.2], ['pillar', -1.5, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 7.5, -5.2, 1.2],
+        ['rubble', -8.2, -4.2, 2], ['rubble', 0.8, -4.6, 1.6], ['rubble', 8.2, 5.7, 2.4], ['rubble', -7.8, 5.9, 1.8]],
+      // L'antre du dragon : trésor amassé, bannières rouges et ruines.
+      [banner('bannerRed', -7.5), banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5), banner('bannerRed', 7.5),
+        ['pillar', -9, -4.9, 1.3], ['pillar', -3, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 9, -4.9, 1.3],
+        ['chest', -7.2, -4.4, 1.5], ['chest', -5.4, -5, 1.2], ['chest', 5.4, -5, 1.3], ['chest', 7.2, -4.3, 1.7], ['chest', 0, -5.1, 1.4],
+        ['rubble', -8.8, -2.6, 2.2], ['rubble', 10.4, -1.5, 2.6], ['rubble', 10.6, 2.6, 2.4],
+        ['chest', 8.6, 5.6, 1.6], ['chest', -8.6, 5.6, 1.5], ['barrel', -6.8, 6, 1.2], ['crates', 6.6, 6, 1.4]],
+    ];
+    ROOMS.forEach((items, i) => {
+      for (const [model, x, z, width, y] of items) {
+        // Au-delà de x = ±9,5 on est hors de l'arène : rien à dégager.
+        prop(model, i * SPAN + x, y === undefined && Math.abs(x) <= 9.5 ? aside(z, width) : z, { width, y });
+      }
+    });
+    // Passages entre les salles, et fermeture aux deux bouts du donjon.
+    for (let i = -1; i < ROOM_COUNT; i++) {
+      const x = i * SPAN + SPAN / 2;
+      for (const z of [-1, 1]) prop('pillar', x, aside(z, 1.2), { width: 1.2 });
+      prop('barrel', x - 0.9, aside(1, 1.1) + 0.4, { width: 1.1 });
+      prop('crates', x + 1, aside(-1, 1.3), { width: 1.3 });
+    }
+    // Entrée : des rochers de part et d'autre, le chemin reste libre.
+    for (const z of [-1, 1]) prop('rubble', -12.5, aside(z, 2.8), { width: 2.8 });
+    // Fond de l'antre : un éboulis ferme le donjon.
+    for (const z of [-3.4, -0.6, 2.4]) prop('rubble', RIGHT - 36 + 13, z, { width: 2.8, ry: z });
+
+    const TORCHES = [[-6, 0, 6], [-6, 0, 6], [-6, 0, 6], [-9, -6, -3, 0, 3, 6, 9]];
+    TORCHES.forEach((xs, i) => {
+      for (const x of xs) {
+        prop('torch', i * SPAN + x, -D, { width: 0.45, y: 1.1 });
+        const flame = sprite(theme.flame, 1.3);
+        flame.position.set(i * SPAN + x, 2.3, -D + 0.45);
+        world.add(flame);
+        flames.push(flame);
+      }
+    });
+  }
+
   // Trois lumières seulement : elles accompagnent la caméra.
   const lights = [-6, 0, 6].map(x => {
     const light = new THREE.PointLight(theme.flame, 14, 11, 1.8);
@@ -251,6 +259,16 @@ export function createView(host: HTMLElement, models: Models) {
     return { light, x };
   });
   scene.add(moon.target);
+  let dungeon = -1;
+  function setDungeon(i: number) {
+    if (i === dungeon) return;
+    dungeon = i;
+    theme = THEMES[DUNGEONS[i].theme];
+    (scene.background as THREE.Color).set(theme.sky);
+    scene.fog!.color.set(theme.sky);
+    for (const { light } of lights) light.color.set(theme.flame);
+    buildWorld();
+  }
 
   let offset = 0;   // abscisse de la salle actuelle
   let focus = 0;    // abscisse regardée par la caméra
@@ -277,6 +295,12 @@ export function createView(host: HTMLElement, models: Models) {
       return actor;
     }
     const look = LOOKS[u.kind];
+    if (look.glow) {
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: look.glow, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.scale.setScalar(5);
+      halo.position.set(0, 1.8, -0.5);
+      group.add(halo);
+    }
     const gltf = models[look.model];
     const body = clone(gltf.scene);
     body.name = 'body';
@@ -406,6 +430,7 @@ export function createView(host: HTMLElement, models: Models) {
   }
 
   function sync(s: State, selected: number | null, dt: number, time: number) {
+    setDungeon(s.dungeon);
     offset = s.wave * SPAN;
     focus = offset + cameraShift(s);
     look(focus);
@@ -497,7 +522,7 @@ export function createView(host: HTMLElement, models: Models) {
     flames.forEach((f, i) => f.scale.setScalar(1.3 + Math.sin(time * 13 + i * 2.1) * 0.12 + Math.sin(time * 7.3 + i) * 0.1));
     lights.forEach(({ light, x }, i) => {
       light.position.x = focus + x;
-      light.intensity = (s.wave === STAGES.length - 1 ? 19 : 14) + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
+      light.intensity = (s.wave === ROOM_COUNT - 1 ? 19 : 14) + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
     });
     shake = Math.max(0, shake - dt);
     if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));

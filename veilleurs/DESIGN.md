@@ -18,7 +18,7 @@ Village → choisir un donjon → combats salle par salle → récompenses → a
 - Village : une vue 3D fixe où l'on touche les bâtiments, sans y déplacer les héros.
 - Monnaies : or et matériaux seulement, au début.
 
-## Ordre de construction proposé
+## Ordre de construction (l’étape 1 est en place)
 1. **Boucle complète en petit** : sauvegarde, carte avec 2 donjons, or et expérience, niveaux des héros,
    quelques talents, village avec la forge, quelques objets.
 2. **Profondeur** : arbres de talents complets, raretés d'équipement, autres bâtiments.
