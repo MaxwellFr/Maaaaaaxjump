@@ -4,6 +4,7 @@ import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
 import { loadModels } from './models.ts';
+import { ICONS } from './icons.ts';
 
 declare global {
   interface Window {
@@ -86,6 +87,8 @@ function show(next: typeof mode, title = '', text = '', button = '') {
   mode = next;
   drag = null;
   $('panel').hidden = next === 'play';
+  $('legend').hidden = next !== 'pause';
+  $('quit').hidden = next !== 'pause' && next !== 'end';
   $('title').textContent = title;
   $('text').textContent = text;
   $('go').textContent = button;
@@ -99,6 +102,30 @@ $('go').addEventListener('click', () => {
   show('play');
 });
 $('pause').addEventListener('click', () => { if (mode === 'play') showPause(); });
+// Abandonne la partie et revient à l'accueil.
+$('quit').addEventListener('click', () => {
+  state = createState();
+  selected = null;
+  view.reset();
+  showMenu();
+});
+// Plein écran, sur les appareils qui l'autorisent (pas l'iPhone).
+if (document.fullscreenEnabled) {
+  $('full').hidden = false;
+  $('full').addEventListener('click', () => {
+    const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    change.catch(() => ($('full').hidden = true));
+  });
+}
+for (const kind of skills) {
+  const b = $(`skill-${kind}`);
+  b.style.setProperty('--hero', ICONS[kind].color);
+  b.setAttribute('aria-label', SKILLS[kind].label);
+  b.innerHTML = `${ICONS[kind].art}<span></span>`;
+  const item = document.createElement('li');
+  item.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
+  $('legend').appendChild(item);
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
 for (const kind of skills) $(`skill-${kind}`).addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
 
@@ -125,8 +152,9 @@ function hud() {
     const hero = state.units.find(u => u.kind === kind)!;
     const b = $<HTMLButtonElement>(`skill-${kind}`);
     b.disabled = hero.hp <= 0 || hero.skill > 0 || state.phase !== 'fight';
-    const wait = hero.hp <= 0 ? ' (K.O.)' : hero.skill > 0 ? ` ${Math.ceil(hero.skill)} s` : '';
-    b.textContent = SKILLS[kind].label + wait;
+    const left = hero.hp <= 0 ? 1 : hero.skill / SKILLS[kind].cooldown;
+    b.style.setProperty('--left', `${left * 360}deg`);
+    b.lastElementChild!.textContent = hero.hp <= 0 ? 'K.O.' : hero.skill > 0 ? `${Math.ceil(hero.skill)}` : '';
   }
   $('wave').textContent = `Vague ${state.wave + 1} / ${WAVES.length}`;
 

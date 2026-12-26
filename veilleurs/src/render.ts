@@ -6,6 +6,8 @@ import { cameraShift } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import type { ModelName, Models } from './models.ts';
 import { THEMES } from './themes.ts';
+import { makeDragon } from './dragon.ts';
+import type { Dragon } from './dragon.ts';
 
 interface Look {
   model: ModelName;
@@ -38,7 +40,7 @@ interface Actor {
   skill: number;
   dead: number;
   hero: boolean;
-  dragon?: { body: THREE.Object3D; wings: THREE.Object3D[] };
+  dragon?: Dragon;
 }
 
 // Remplace les violets de la texture du mage par de l'ivoire.
@@ -68,45 +70,6 @@ function ivory(source: THREE.Texture): THREE.Texture {
 }
 
 const lambert = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
-
-function dragonModel() {
-  const body = new THREE.Group();
-  const wings: THREE.Object3D[] = [];
-  const red = lambert(0x9c2b24), dark = lambert(0x561a1f), belly = lambert(0xd9a066), bone = lambert(0xe9dcc3);
-  const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = body) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  part(new THREE.IcosahedronGeometry(1, 1), red, 0, 1.05, -0.2).scale.set(1, 0.85, 1.3);
-  part(new THREE.IcosahedronGeometry(0.65, 1), belly, 0, 0.85, 0.5);
-  for (let i = 0; i < 3; i++) part(new THREE.IcosahedronGeometry(0.45 - i * 0.05, 0), red, 0, 1.5 + i * 0.32, 0.65 + i * 0.2);
-  part(new THREE.BoxGeometry(0.75, 0.5, 0.95), red, 0, 2.4, 1.3);
-  part(new THREE.BoxGeometry(0.55, 0.16, 0.7), belly, 0, 2.07, 1.42);
-  for (const s of [-1, 1]) {
-    part(new THREE.ConeGeometry(0.13, 0.75, 5), bone, s * 0.27, 2.85, 0.95).rotation.x = -0.8;
-    part(new THREE.SphereGeometry(0.09), new THREE.MeshBasicMaterial({ color: 0xffd23f }), s * 0.25, 2.52, 1.76);
-    const pivot = new THREE.Group();
-    pivot.position.set(s * 0.7, 1.6, -0.3);
-    body.add(pivot);
-    wings.push(pivot);
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0); shape.lineTo(1.2, 1.3); shape.lineTo(2.6, 1.0); shape.lineTo(1.9, 0.35);
-    shape.lineTo(2.1, -0.4); shape.lineTo(1.2, -0.2); shape.lineTo(0.9, -0.75); shape.closePath();
-    const membrane = part(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({ color: 0x7a2230, side: THREE.DoubleSide }), 0, 0, 0, pivot);
-    membrane.scale.x = s;
-    part(new THREE.CylinderGeometry(0.06, 0.09, 1.8, 5), dark, s * 0.6, 0.65, 0, pivot).rotation.z = -s * 0.75;
-    for (const z of [0.6, -0.9]) {
-      part(new THREE.CylinderGeometry(0.22, 0.28, 0.6, 7), dark, s * 0.72, 0.3, z);
-      for (const c of [-0.12, 0.12]) part(new THREE.ConeGeometry(0.06, 0.2, 4), bone, s * 0.72 + c, 0.08, z + 0.3).rotation.x = Math.PI / 2;
-    }
-  }
-  for (let i = 0; i < 4; i++) part(new THREE.ConeGeometry(0.4 - i * 0.08, 0.7, 6), red, 0, 0.85 - i * 0.17, -1.55 - i * 0.45).rotation.x = -Math.PI / 2;
-  for (let i = 0; i < 4; i++) part(new THREE.ConeGeometry(0.12, 0.4, 4), bone, 0, 1.95 - i * 0.12, 0.15 - i * 0.42);
-  return { body, wings };
-}
 
 function glowTexture() {
   const canvas = document.createElement('canvas');
@@ -152,9 +115,16 @@ export function createView(host: HTMLElement, models: Models) {
     o.position.set(x, opts.y ?? 0, z);
     o.rotation.y = opts.ry ?? 0;
     o.traverse(m => { m.receiveShadow = true; m.castShadow = true; });
+    if (opts.y === undefined) {
+      const centre = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+      o.position.x += x - centre.x;
+      o.position.z += z - centre.z;
+    }
     scene.add(o);
     return o;
   }
+  // Les héros occupent |z| <= 4,5 : un objet posé au sol reste au-delà.
+  const aside = (z: number, width: number) => Math.sign(z) * Math.max(Math.abs(z), 4.9 + width / 2);
 
   // Dalles et murs répétés : un seul dessin par modèle, pour ménager le téléphone.
   function repeat(name: ModelName, width: number, places: { x: number; z: number; tint: THREE.Color }[], top?: number) {
@@ -235,22 +205,26 @@ export function createView(host: HTMLElement, models: Models) {
     [banner('bannerRed', -7.5), banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5), banner('bannerRed', 7.5),
       ['pillar', -9, -4.9, 1.3], ['pillar', -3, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 9, -4.9, 1.3],
       ['chest', -7.2, -4.4, 1.5], ['chest', -5.4, -5, 1.2], ['chest', 5.4, -5, 1.3], ['chest', 7.2, -4.3, 1.7], ['chest', 0, -5.1, 1.4],
-      ['rubble', -8.8, -2.6, 2.2], ['rubble', 9.6, -1.5, 2.6], ['rubble', 9.8, 2.6, 2.4],
+      ['rubble', -8.8, -2.6, 2.2], ['rubble', 10.4, -1.5, 2.6], ['rubble', 10.6, 2.6, 2.4],
       ['chest', 8.6, 5.6, 1.6], ['chest', -8.6, 5.6, 1.5], ['barrel', -6.8, 6, 1.2], ['crates', 6.6, 6, 1.4]],
   ];
   ROOMS.forEach((items, i) => {
-    for (const [model, x, z, width, y] of items) prop(model, i * SPAN + x, z, { width, y });
+    for (const [model, x, z, width, y] of items) {
+      // Au-delà de x = ±9,5 on est hors de l'arène : rien à dégager.
+      prop(model, i * SPAN + x, y === undefined && Math.abs(x) <= 9.5 ? aside(z, width) : z, { width, y });
+    }
   });
   // Passages entre les salles, et fermeture aux deux bouts du donjon.
   for (let i = -1; i < STAGES.length; i++) {
     const x = i * SPAN + SPAN / 2;
-    for (const z of [-D + 0.3, D - 0.2]) prop('pillar', x, z, { width: 1.2 });
-    prop('barrel', x - 0.9, D + 0.6, { width: 1.1 });
-    prop('crates', x + 1, -D + 0.6, { width: 1.3 });
+    for (const z of [-1, 1]) prop('pillar', x, aside(z, 1.2), { width: 1.2 });
+    prop('barrel', x - 0.9, aside(1, 1.1) + 0.4, { width: 1.1 });
+    prop('crates', x + 1, aside(-1, 1.3), { width: 1.3 });
   }
-  for (const x of [-12.5, RIGHT - 36 + 12.5]) {
-    for (const z of [-3.4, -0.6, 2.4]) prop('rubble', x, z, { width: 2.8, ry: z });
-  }
+  // Entrée : des rochers de part et d'autre, le chemin reste libre.
+  for (const z of [-1, 1]) prop('rubble', -12.5, aside(z, 2.8), { width: 2.8 });
+  // Fond de l'antre : un éboulis ferme le donjon.
+  for (const z of [-3.4, -0.6, 2.4]) prop('rubble', RIGHT - 36 + 13, z, { width: 2.8, ry: z });
 
   const glow = glowTexture();
   const sprite = (color: number, size: number) => {
@@ -297,9 +271,9 @@ export function createView(host: HTMLElement, models: Models) {
     const actor: Actor = { group, ring, playing: '', busy: 0, acted: 0, skill: 0, dead: 0, hero: u.hero };
     group.position.set(u.x + offset, 0, u.z);
     if (u.kind === 'dragon') {
-      actor.dragon = dragonModel();
-      actor.dragon.body.scale.setScalar(1.05);
-      group.add(actor.dragon.body);
+      actor.dragon = makeDragon();
+      actor.dragon.root.rotation.y = u.facing;
+      group.add(actor.dragon.root);
       return actor;
     }
     const look = LOOKS[u.kind];
@@ -368,6 +342,8 @@ export function createView(host: HTMLElement, models: Models) {
   const bolts: { s: THREE.Sprite; color: number; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   const meteors: { s: THREE.Sprite; x: number; z: number; t: number }[] = [];
   let shake = 0;
+  let rage = 0, breathe = 0;
+  const snout = new THREE.Vector3();
   const home = new THREE.Vector3();
   const sun = moon.position.clone();
 
@@ -378,7 +354,7 @@ export function createView(host: HTMLElement, models: Models) {
     camera.updateProjectionMatrix();
     const elev = 0.85;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
-    const distance = Math.max(((ARENA.z + 1.8) * Math.sin(elev)) / tan, (ARENA.x + 1) / (tan * camera.aspect)) + 2;
+    const distance = Math.max(((ARENA.z + 1.1) * Math.sin(elev)) / tan, (ARENA.x + 0.6) / (tan * camera.aspect)) + 1.5;
     home.set(0, Math.sin(elev) * distance, Math.cos(elev) * distance);
     look(focus);
   }
@@ -393,11 +369,26 @@ export function createView(host: HTMLElement, models: Models) {
     const look = u && u.kind !== 'dragon' ? LOOKS[u.kind] : undefined;
     a.busy = Math.max(0, a.busy - dt);
     if (a.dragon) {
-      const flap = Math.sin(time * 3) * 0.28;
-      a.dragon.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * flap));
-      a.dragon.body.position.y = Math.sin(time * 3) * 0.06;
-      a.dragon.body.position.z = u && u.acted > 0 ? Math.sin((u.acted / 0.25) * Math.PI) * 0.4 : 0;
-      if (u) a.group.children[1].rotation.y = u.facing;
+      const attack = u && u.acted > 0 ? Math.sin((u.acted / 0.25) * Math.PI) : 0;
+      a.dragon.update(time, attack, rage);
+      if (u) {
+        a.dragon.root.rotation.y = u.facing;
+        // Souffle de feu à chaque attaque.
+        if (u.acted > a.acted) breathe = 0.3;
+        a.acted = u.acted;
+      }
+      if (breathe > 0) {
+        breathe -= dt;
+        a.dragon.mouth.getWorldPosition(snout);
+        const facing = a.dragon.root.rotation.y;
+        for (let i = 0; i < 2; i++) {
+          const p = sprite(Math.random() < 0.5 ? 0xff5a1f : 0xffb02e, 0.5);
+          p.position.copy(snout);
+          const spread = facing + (Math.random() - 0.5) * 0.6;
+          const velocity = new THREE.Vector3(Math.sin(spread) * 5, -2 - Math.random(), Math.cos(spread) * 5);
+          particles.push({ s: p, v: velocity, life: 0.32, max: 0.32, size: 0.85 });
+        }
+      }
       return;
     }
     if (u && look && u.hp > 0) {
@@ -420,6 +411,7 @@ export function createView(host: HTMLElement, models: Models) {
     look(focus);
     moon.position.set(focus + sun.x, sun.y, sun.z);
     moon.target.position.set(focus, 0, 0);
+    rage = s.slam ? Math.min(1, (1 - s.slam.t / SLAM.warning) * 1.4) : Math.max(0, rage - dt * 3);
     const seen = new Set<number>();
     for (const u of s.units) {
       seen.add(u.id);
@@ -447,7 +439,10 @@ export function createView(host: HTMLElement, models: Models) {
         }
         a.dead += dt;
         if (a.dead > 2) a.group.position.y -= dt * 0.8;
-        if (a.dragon) a.group.scale.multiplyScalar(1 - dt * 0.6);
+        if (a.dragon) { // il s'effondre sur le flanc
+          a.dragon.root.rotation.z = Math.min(1.35, a.dead * 1.6 - 1.6);
+          a.group.scale.multiplyScalar(1 - dt * 0.25);
+        }
         if (a.dead > 3.2 || a.hero) { scene.remove(a.group); actors.delete(id); continue; }
       }
       a.mixer?.update(dt);
@@ -522,7 +517,7 @@ export function createView(host: HTMLElement, models: Models) {
     if (hit) hit.x -= offset; // coordonnées de la salle actuelle
     return hit;
   }
-  const height = (u: Unit) => (u.kind === 'dragon' ? 3.4 : LOOKS[u.kind].height);
+  const height = (u: Unit) => (u.kind === 'dragon' ? 4 : LOOKS[u.kind].height);
 
   function reset() {
     for (const a of actors.values()) scene.remove(a.group);

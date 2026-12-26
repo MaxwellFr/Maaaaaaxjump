@@ -19,7 +19,7 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 5;
+export const VERSION = 6;
 
 // fight : combat ; travel : le groupe marche vers la salle suivante.
 export type Phase = 'fight' | 'travel';
@@ -109,7 +109,7 @@ export function createState(): State {
   for (const [kind, x, z] of PARTY) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
-  for (const h of s.units.filter(u => u.hero)) s.from[h.id] = { x: h.x - 7, z: h.z };
+  for (const h of s.units.filter(u => u.hero)) s.from[h.id] = { x: h.x - 10, z: h.z };
   place(s, 0);
   return s;
 }

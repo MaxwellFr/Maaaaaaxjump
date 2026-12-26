@@ -12,5 +12,6 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 - `src/themes.ts` : ambiances de donjon (une par niveau)
 - `src/sim.ts` : règles du jeu, sans affichage
 - `src/render.ts` : scène 3D, animations et effets
+- `src/dragon.ts` : modèle et animations du dragon
 - `src/models.ts`, `src/assets/` : modèles KayKit (CC0), préparés par `tools/assets.mjs`
 - `src/main.ts` : commandes tactiles et interface

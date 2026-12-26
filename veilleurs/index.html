@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Les Veilleurs de Cendreval</title>
 <meta name="claude:search" content="Les Veilleurs de Cendreval est un jeu de combat tactique fantasy médiévale en 3D low-poly : on dirige au doigt un gardien, une prêtresse, un mage et une rôdeuse contre des squelettes, des brutes et un dragon.">
@@ -13,20 +14,38 @@
   /* Pivoté d'un quart de tour : les marges de sécurité tournent avec l'écran. */
   #app.rotated { --st: env(safe-area-inset-right); --sb: env(safe-area-inset-left); --sl: env(safe-area-inset-top); --sr: env(safe-area-inset-bottom); }
   #stage, #scene { position: absolute; inset: 0; touch-action: none; }
-  svg, #bars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #stage > svg, #bars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .bar { position: absolute; left: -22px; top: -7px; width: 44px; height: 7px; background: #000a; border-radius: 4px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: #ff6a4d; }
   .bar.hero i { background: #5fe070; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; color: #fff; background: #d9622b; padding: 12px 16px; touch-action: manipulation; }
   button:disabled { background: #5c5360; color: #c9c2cc; }
-  #top { position: absolute; top: calc(var(--st) + 8px); left: calc(var(--sl) + 10px); right: calc(var(--sr) + 10px); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-  #wave { background: #000a; padding: 6px 12px; border-radius: 10px; font-weight: 700; }
-  #pause { pointer-events: auto; background: #000a; padding: 6px 14px; }
-  #skills { position: absolute; bottom: calc(var(--sb) + 10px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: grid; grid-template-columns: repeat(4, minmax(0, 150px)); justify-content: center; gap: 8px; pointer-events: none; }
-  #skills button { pointer-events: auto; font-size: 13px; padding: 12px 4px; }
+  #top { position: absolute; top: calc(var(--st) + 6px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  #wave { background: #0008; padding: 3px 10px; border-radius: 9px; font-weight: 700; font-size: 13px; }
+  #corner { display: flex; gap: 8px; }
+  #corner button { pointer-events: auto; background: #000a; width: 42px; height: 36px; padding: 0; }
+  #corner button[hidden] { display: none; }
+  /* Deux compétences dans chaque coin, sous les pouces. */
+  .skills { position: absolute; bottom: calc(var(--sb) + 8px); display: flex; gap: 10px; }
+  #left { left: calc(var(--sl) + 10px); }
+  #right { right: calc(var(--sr) + 10px); }
+  .skills button { position: relative; width: 60px; height: 60px; padding: 12px; border-radius: 50%; background: var(--hero); border: 2px solid #f4e3b0; box-shadow: 0 2px 8px #0009; overflow: hidden; }
+  .skills button:disabled { background: var(--hero); color: #fffb; }
+  .skills button svg { width: 100%; height: 100%; display: block; }
+  /* Voile qui se retire au fil de la recharge. */
+  .skills button::after { content: ''; position: absolute; inset: 0; background: conic-gradient(#000b var(--left, 0deg), #0000 0); }
+  .skills button span { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; font-size: 17px; text-shadow: 0 1px 3px #000; }
+  #legend { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; text-align: left; font-size: 12px; }
+  #legend[hidden], #quit[hidden] { display: none; }
+  #legend li { display: flex; align-items: center; gap: 8px; }
+  #legend i { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: var(--hero); }
+  #legend svg { width: 100%; height: 100%; display: block; }
+  #legend em { font-style: normal; }
+  #quit { background: #5c5360; }
+  #buttons { display: flex; gap: 12px; }
   #panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
   #panel[hidden] { display: none; }
-  #panel div { max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  #panel > div { max-width: 460px; max-height: 100%; overflow-y: auto; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
   #place { position: absolute; top: 26%; left: 0; right: 0; text-align: center; font: 700 24px/1.3 Georgia, serif; color: #f2c230; text-shadow: 0 2px 6px #000; pointer-events: none; padding: 0 16px; }
   #panel { background: #0d0f18b8 !important; }
   .num { position: absolute; font-size: 16px; transform: translate(-50%, 0); text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: rise .8s ease-out forwards; }
@@ -43,9 +62,10 @@
     <div id="place"></div>
     <svg><line id="line" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" style="display:none"/></svg>
   </div>
-  <div id="top"><span id="wave"></span><button id="pause" aria-label="Pause">II</button></div>
-  <div id="skills"><button id="skill-gardien"></button><button id="skill-pretresse"></button><button id="skill-mage"></button><button id="skill-rodeuse"></button></div>
-  <div id="panel"><div><h1 id="title"></h1><p id="text"></p><button id="go"></button></div></div>
+  <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="pause" aria-label="Pause">II</button></div></div>
+  <div class="skills" id="left"><button id="skill-gardien"></button><button id="skill-pretresse"></button></div>
+  <div class="skills" id="right"><button id="skill-mage"></button><button id="skill-rodeuse"></button></div>
+  <div id="panel"><div><h1 id="title"></h1><p id="text"></p><ul id="legend" hidden></ul><div id="buttons"><button id="quit" hidden>Quitter la partie</button><button id="go"></button></div></div></div>
 </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
