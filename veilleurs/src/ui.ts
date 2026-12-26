@@ -1,5 +1,5 @@
 // Écrans hors combat : carte des donjons, héros, forge et butin.
-import { ACTIVES, ALT_LEVEL, DUNGEONS, STATS } from './config.ts';
+import { ACTIVES, ALT_LEVEL, STATS } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { ICONS, RARITY, svg, tile } from './icons.ts';
 import * as P from './progress.ts';
@@ -7,7 +7,6 @@ import type { Preview } from './preview.ts';
 
 export interface Actions {
   close(): void;
-  start(dungeon: number): void;
   changed(): void;          // la sauvegarde a été modifiée
 }
 
@@ -53,21 +52,6 @@ function open(title: string, body: string, actions: Actions, onClick: (key: stri
 export function hide() {
   $('screen').hidden = true;
   $('screen').dataset.title = '';
-}
-
-export function showMap(save: P.Save, actions: Actions) {
-  const cards = DUNGEONS.map((d, i) => {
-    const open = P.unlocked(save, i);
-    const loot = P.item(d.unique);
-    return `<article class="card ${open ? '' : 'locked'}">
-      <h3>${d.name}</h3>
-      <p>${open ? d.intro : `Termine « ${DUNGEONS[i - 1].name} » pour l’ouvrir.`}</p>
-      <p class="dim">Niveau conseillé ${d.level}${save.cleared.includes(i) ? ' · terminé ✓' : ` · butin : ${loot.name}`}</p>
-      <button data-start="${i}" ${open ? '' : 'disabled'}>${open ? 'Partir' : 'Verrouillé'}</button>
-    </article>`;
-  }).join('');
-  const team = `<div class="team"><span>Ton groupe</span>${save.party.map(face).join('')}<em class="dim">à modifier à la taverne</em></div>`;
-  open('Portail des donjons', `${team}<div class="cards">${cards}</div>`, actions, (_, value) => actions.start(Number(value)));
 }
 
 // Vrai s'il reste quelque chose à attribuer à ce héros.
@@ -267,13 +251,14 @@ export function showForge(save: P.Save, actions: Actions) {
     });
 }
 
-export function showReward(won: boolean, dungeon: number, rooms: number, r: P.Reward, actions: Actions) {
+export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions) {
   const lines = [
-    `<p>Salles nettoyées : ${rooms} / ${DUNGEONS[dungeon].rooms.length}</p>`,
+    won ? `<p class="stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">${svg('etoile')}</i>`).join('')}</p><p class="dim">Victoire · aucun héros tombé · rapidité</p>` : '',
+    `<p>Salles nettoyées : ${rooms} / ${total}</p>`,
     `<p class="big">+${r.gold} or · +${r.xp} XP</p>`,
     r.item ? `<div class="loot">${tile(P.item(r.item).glyph, colorOf(r.item))}<b class="gold">${P.item(r.item).name}</b></div>` : '',
     r.heroLevel ? `<p class="gold">Tes héros passent niveau ${r.heroLevel} : des points de talent à placer !</p>` : '',
     r.playerLevel === P.UNLOCK.forge ? '<p class="gold">La forge est ouverte !</p>' : '',
   ].join('');
-  open(won ? 'Victoire !' : 'Repli au village', `<div class="centre">${lines}</div>`, actions, () => {}, 'Au village');
+  open(won ? 'Victoire !' : 'Repli', `<div class="centre">${lines}</div>`, actions, () => {}, 'Continuer');
 }

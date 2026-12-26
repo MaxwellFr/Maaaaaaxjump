@@ -69,6 +69,17 @@ export const DUNGEONS: Dungeon[] = [
 ];
 export const ROOM_COUNT = 4;
 
+// Chaque chapitre (donjon) compte cinq niveaux ; le dernier affronte le boss.
+// `waves` désigne les salles du donjon rejouées dans le niveau.
+export const LEVELS = [
+  { scale: 0.6, waves: [0, 0, 1] },
+  { scale: 0.7, waves: [0, 1, 1] },
+  { scale: 0.8, waves: [0, 1, 2] },
+  { scale: 0.9, waves: [0, 1, 2, 2] },
+  { scale: 1, waves: [0, 1, 2, 3] },
+];
+export const BOSS_LEVEL = LEVELS.length - 1;
+
 // Les salles se suivent de gauche à droite, tous les SPAN unités.
 export const SPAN = 22;
 export const TRAVEL = { rest: 1.2, walk: 3.8, entrance: 2.2 };

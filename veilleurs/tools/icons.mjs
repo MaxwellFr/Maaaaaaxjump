@@ -35,6 +35,8 @@ const NAMES = {
   // voleuse
   poison: 'poison-bottle', entaille: 'broad-dagger', assassin: 'backstab', vivacite: 'run', esquive: 'dodging', spectre: 'ghost',
   traque: 'shadow-grasp', voile: 'invisible', nuit: 'night-sleep',
+  // menus
+  village: 'village', taverne: 'beer-stein', coffre: 'locked-chest', butin: 'open-chest', etoile: 'round-star', auto: 'cycle',
   // divers
   lock: 'padlock', up: 'upgrade', anvil: 'anvil',
 };

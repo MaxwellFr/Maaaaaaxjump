@@ -13,6 +13,8 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 - `src/progress.ts` : sauvegarde, niveaux, talents, équipement, forge
 - `src/village.ts`, `src/ui.ts` : village et écrans
 - `src/looks.ts`, `src/preview.ts` : apparence des personnages et aperçus dans les menus
+- `src/map.ts` : carte des chapitres
+- `src/boons.ts`, `src/auto.ts` : bonus d'expédition et mode Auto
 - `src/sim.ts` : règles du jeu, sans affichage
 - `src/render.ts` : scène 3D, animations et effets
 - `src/dragon.ts` : modèle et animations du dragon

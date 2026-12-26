@@ -1,5 +1,6 @@
-import { ACTIVES, ARENA, DEFAULT_PARTY, DUNGEONS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
+import { ACTIVES, ARENA, BOSS_LEVEL, DEFAULT_PARTY, DUNGEONS, LEVELS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
 import type { HeroKind, Kind, Stats } from './config.ts';
+import { boonById, offer } from './boons.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
 
@@ -23,7 +24,7 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt' | 'burst'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 9;
+export const VERSION = 10;
 
 // Effets passifs d'un héros, apportés par ses talents, passives et objets.
 export interface Perks {
@@ -35,6 +36,10 @@ export const noPerks = (): Perks => ({ armor: 0, thorns: 0, regen: 0, lifesteal:
 // Ce qui change d'une expédition à l'autre : le donjon et la force des héros.
 export interface Run {
   dungeon: number;
+  level: number;
+  waves: Kind[][];
+  rooms: string[];
+  rogue: boolean;     // propose des bonus entre les salles
   party: HeroKind[];
   stats: Record<Kind, Stats>;
   power: Record<HeroKind, { skill: number; cooldown: number }>;
@@ -42,17 +47,19 @@ export interface Run {
   perks: Record<HeroKind, Perks>;
 }
 
-export function baseRun(dungeon = 0, party: HeroKind[] = DEFAULT_PARTY): Run {
-  const d = DUNGEONS[dungeon];
+export function baseRun(dungeon = 0, party: HeroKind[] = DEFAULT_PARTY, level = BOSS_LEVEL): Run {
+  const d = DUNGEONS[dungeon], { scale, waves } = LEVELS[level];
   const stats = structuredClone(STATS);
   for (const kind of ['squelette', 'brute', 'dragon', 'liche'] as const) {
-    stats[kind].hp = Math.round(stats[kind].hp * d.hp);
-    stats[kind].damage = Math.round(stats[kind].damage * d.damage);
+    stats[kind].hp = Math.round(stats[kind].hp * d.hp * scale);
+    stats[kind].damage = Math.round(stats[kind].damage * d.damage * scale);
   }
   const kinds = Object.keys(ACTIVES) as HeroKind[];
   const each = <T>(make: (k: HeroKind) => T) => Object.fromEntries(kinds.map(k => [k, make(k)])) as Record<HeroKind, T>;
   return {
-    dungeon, party: [...party], stats,
+    dungeon, level, rogue: false, party: [...party], stats,
+    waves: waves.map(i => d.waves[i]),
+    rooms: waves.map((i, n) => d.rooms[level === BOSS_LEVEL ? i : n]),
     power: each(k => ({ skill: ACTIVES[k][0].power, cooldown: ACTIVES[k][0].cooldown })),
     actives: each(k => ACTIVES[k][0].id),
     perks: each(noPerks),
@@ -75,6 +82,11 @@ function places(s: State): [HeroKind, number, number][] {
 
 export interface State extends Run {
   v: number;
+  seed: number;
+  offer: string[];    // bonus proposés : le voyage attend un choix
+  boons: string[];
+  time: number;       // secondes de combat
+  downs: number;      // héros tombés
   units: Unit[];
   wave: number;
   nextId: number;
@@ -99,7 +111,7 @@ function spawn(s: State, kind: Kind, x: number, z: number, hero = false): Unit {
 
 // Les ennemis sont déjà en place quand le groupe arrive.
 function spawnWave(s: State) {
-  const wave = DUNGEONS[s.dungeon].waves[s.wave];
+  const wave = s.waves[s.wave];
   wave.forEach((kind, i) => {
     const z = ((i + 0.5) / wave.length - 0.5) * ARENA.z * 1.7;
     const x = isBoss(kind) ? 5 : 4.5 - (i % 3) * 1.3 + (s.wave % 2) * (i % 2) * 2.2;
@@ -153,10 +165,11 @@ function advance(s: State) {
   }
   s.units = heroes;
   spawnWave(s);
+  if (s.rogue) { const o = offer(s.seed); s.offer = o.ids; s.seed = o.seed; }
 }
 
-export function createState(run: Run = baseRun()): State {
-  const s: State = { ...run, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+export function createState(run: Run = baseRun(), seed = 1): State {
+  const s: State = { ...run, seed, offer: [], boons: [], time: 0, downs: 0, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, shield: 0, rally: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
   for (const [kind, x, z] of places(s)) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
@@ -168,6 +181,13 @@ export function createState(run: Run = baseRun()): State {
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
 const alive = (u: Unit) => u.hp > 0;
+
+export function chooseBoon(s: State, id: string) {
+  if (!s.offer.includes(id)) return;
+  s.offer = [];
+  s.boons.push(id);
+  boonById(id).apply(s);
+}
 
 export function order(s: State, heroId: number, o: Order) {
   const hero = s.units.find(u => u.id === heroId && u.hero && alive(u));
@@ -257,7 +277,8 @@ function hurt(s: State, u: Unit, amount: number, source?: Unit) {
     if (p?.second && !u.saved) {
       u.saved = true;
       u.hp = Math.round(s.stats[u.kind].hp * p.second);
-    } else if (source && !u.hero) source.skill = Math.max(0, source.skill - (perks(s, source)?.haste ?? 0));
+    } else if (u.hero) s.downs++;
+    else if (source && !u.hero) source.skill = Math.max(0, source.skill - (perks(s, source)?.haste ?? 0));
   }
   if (p?.thorns && source && !source.hero) hurt(s, source, taken * p.thorns, u);
 }
@@ -390,8 +411,9 @@ function travelStep(s: State, dt: number) {
 }
 
 export function step(s: State, dt: number) {
-  if (s.status !== 'playing') return;
+  if (s.status !== 'playing' || s.offer.length) return;
   if (s.phase !== 'fight') return travelStep(s, dt);
+  s.time += dt;
   s.taunt = Math.max(0, s.taunt - dt);
   s.shield = Math.max(0, s.shield - dt);
   s.rally = Math.max(0, s.rally - dt);
@@ -412,6 +434,6 @@ export function step(s: State, dt: number) {
 
   if (!s.units.some(u => u.hero && alive(u))) { s.status = 'lost'; return; }
   if (s.units.some(u => !u.hero)) return;
-  if (s.wave === DUNGEONS[s.dungeon].waves.length - 1) { s.status = 'won'; return; }
+  if (s.wave === s.waves.length - 1) { s.status = 'won'; return; }
   advance(s);
 }

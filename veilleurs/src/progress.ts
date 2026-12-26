@@ -1,5 +1,5 @@
 // Progression : sauvegarde, niveaux, talents, équipement, forge. Aucun affichage ici.
-import { ACTIVES, ALT_LEVEL, DEFAULT_PARTY, DUNGEONS, PARTY_SIZE, ROOM_COUNT } from './config.ts';
+import { ACTIVES, ALT_LEVEL, BOSS_LEVEL, DEFAULT_PARTY, DUNGEONS, LEVELS, PARTY_SIZE } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { baseRun, noPerks } from './sim.ts';
 import type { Perks, Run } from './sim.ts';
@@ -199,6 +199,9 @@ export interface Save {
   passives: Record<HeroKind, string[]>;         // passives équipées
   active: Record<HeroKind, string>;             // compétence principale choisie
   ranks: Record<string, number>;                // niveau de chaque compétence (1 par défaut)
+  stars: Record<string, number>;                // « chapitre-niveau » → 1 à 3 étoiles
+  auto: boolean;
+  idleAt: number;                               // début de l'or accumulé au repos (0 : pas encore)
   items: Owned[];
   forge: number;
   cleared: number[];                            // donjons terminés au moins une fois
@@ -210,7 +213,7 @@ const perHero = <T>(make: (h: HeroKind) => T) => Object.fromEntries(HEROES.map(h
 
 export const newSave = (): Save => ({
   v: 1, gold: 0, xp: 0, items: [], forge: 1, cleared: [],
-  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {},
+  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, stars: {}, auto: false, idleAt: 0,
   recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
 });
 
@@ -234,8 +237,11 @@ export function parseSave(text: string | null): Save {
     const old = JSON.parse(text) as Partial<Save>;
     const recruited = [...new Set([...DEFAULT_PARTY, ...(old.recruited ?? [])])].filter(h => HEROES.includes(h));
     const party = (old.party ?? []).filter(h => recruited.includes(h)).slice(0, PARTY_SIZE);
+    // Un donjon déjà terminé avant les niveaux compte une étoile partout.
+    const stars = { ...old.stars };
+    for (const d of old.cleared ?? []) LEVELS.forEach((_, l) => (stars[`${d}-${l}`] ??= 1));
     return {
-      ...fresh, ...old, v: 1, recruited, party: party.length ? party : fresh.party,
+      ...fresh, ...old, v: 1, stars, recruited, party: party.length ? party : fresh.party,
       talents: perHero(h => validTalents(h, old.talents?.[h])),
       passives: perHero(h => (old.passives?.[h] ?? []).filter(id => PASSIVES[h].some(p => p.id === id)).slice(0, PASSIVE_LEVELS.length)),
       active: perHero(h => ACTIVES[h].find(a => a.id === old.active?.[h])?.id ?? ACTIVES[h][0].id),
@@ -251,6 +257,35 @@ export const heroLevel = (s: Save) => levelFor(HERO_LEVELS, s.xp);
 export const playerLevel = (s: Save) => levelFor(PLAYER_LEVELS, s.xp);
 export const freePoints = (s: Save, hero: HeroKind) => (heroLevel(s) - 1) * POINTS_PER_LEVEL - s.talents[hero].length;
 export const unlocked = (s: Save, dungeon: number) => dungeon === 0 || s.cleared.includes(dungeon - 1);
+
+export const starsOf = (s: Save, chapter: number, level: number) => s.stars[`${chapter}-${level}`] ?? 0;
+export const levelUnlocked = (s: Save, chapter: number, level: number) =>
+  unlocked(s, chapter) && (level === 0 || starsOf(s, chapter, level - 1) > 0);
+// Le niveau à jouer : le premier sans étoile du chapitre le plus avancé.
+export function nextLevel(s: Save): { chapter: number; level: number } {
+  for (let chapter = 0; chapter < DUNGEONS.length; chapter++) {
+    for (let level = 0; level < LEVELS.length; level++) if (!starsOf(s, chapter, level)) return { chapter, level };
+  }
+  return { chapter: DUNGEONS.length - 1, level: BOSS_LEVEL };
+}
+// Une étoile pour la victoire, une sans héros tombé, une pour la rapidité.
+export const STAR_TIME = 15;                    // secondes de combat par salle
+export const rate = (run: { downs: number; time: number; waves: unknown[] }) =>
+  1 + (run.downs === 0 ? 1 : 0) + (run.time <= STAR_TIME * run.waves.length ? 1 : 0);
+
+// Or au repos : il s'accumule quand le jeu est fermé, jusqu'à huit heures.
+export const IDLE_CAP = 8;
+export const idleRate = (s: Save) => {
+  const won = Object.keys(s.stars).length;
+  return won ? 10 + won * 6 : 0;                // or par heure
+};
+export const idleGold = (s: Save, now: number) =>
+  s.idleAt ? Math.floor(Math.min(IDLE_CAP, Math.max(0, now - s.idleAt) / 3600000) * idleRate(s)) : 0;
+export function collectIdle(s: Save, now: number): number {
+  const gold = idleGold(s, now);
+  if (gold > 0) { s.gold += gold; s.idleAt = now; }
+  return gold;
+}
 
 export function canLearn(s: Save, hero: HeroKind, id: string) {
   if (freePoints(s, hero) <= 0) return false;
@@ -345,8 +380,8 @@ export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
 }
 
 // La force des héros pour une expédition : niveau (+8 % par niveau), talents, passives et équipement.
-export function runFor(s: Save, dungeon: number): Run {
-  const run = baseRun(dungeon, s.party);
+export function runFor(s: Save, dungeon: number, level = BOSS_LEVEL): Run {
+  const run = baseRun(dungeon, s.party, level);
   const bonus = (heroLevel(s) - 1) * 0.08;
   for (const hero of HEROES) {
     const m = modsFor(s, hero), st = run.stats[hero], active = activeOf(s, hero);
@@ -369,15 +404,20 @@ export function runFor(s: Save, dungeon: number): Run {
 export interface Reward { gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
 
 // Appliquée à la fin d'une expédition : les salles nettoyées rapportent, même en cas d'échec.
-export function reward(s: Save, dungeon: number, rooms: number, won: boolean): Reward {
-  const d = DUNGEONS[dungeon];
-  const gold = Math.round((rooms * 15 + (won ? 80 : 0)) * d.reward);
-  const xp = Math.round((rooms * 20 + (won ? 60 : 0)) * d.reward);
+export function reward(s: Save, dungeon: number, rooms: number, won: boolean, level = BOSS_LEVEL, stars = 1, now = 0): Reward {
+  const d = DUNGEONS[dungeon], worth = d.reward * LEVELS[level].scale;
+  const gold = Math.round((rooms * 15 + (won ? 80 : 0)) * worth);
+  const xp = Math.round((rooms * 20 + (won ? 60 : 0)) * worth);
   const before = { hero: heroLevel(s), player: playerLevel(s) };
   s.gold += gold;
   s.xp += xp;
   let found: string | null = null;
-  if (won && rooms >= ROOM_COUNT && !s.cleared.includes(dungeon)) {
+  if (won) {
+    const key = `${dungeon}-${level}`;
+    s.stars[key] = Math.max(s.stars[key] ?? 0, stars);
+    s.idleAt ||= now;
+  }
+  if (won && level === BOSS_LEVEL && !s.cleared.includes(dungeon)) {
     s.cleared.push(dungeon);
     found = d.unique;
     addItem(s, found);

@@ -154,6 +154,41 @@
   #credits { bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 10px); background: #0008; font-size: 12px; font-weight: 400; padding: 5px 10px; }
   #thanks { position: absolute; bottom: calc(var(--sb) + 44px); left: calc(var(--sl) + 10px); background: #000c; border-radius: 10px; padding: 8px 12px; font-size: 12px; }
   #thanks[hidden] { display: none; }
+  [data-scene=village] #auto { display: none; }
+  #auto.on { background: #2f8a4a; box-shadow: 0 0 0 2px #8dff7a; }
+  /* Carte d'un chapitre. */
+  #screen .map { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 40%, #12466f, #071a3a 80%); padding: calc(var(--st) + 4px) calc(var(--sr) + 10px) calc(var(--sb) + 4px) calc(var(--sl) + 10px); }
+  .map .purse { position: absolute; top: calc(var(--st) + 8px); right: calc(var(--sr) + 10px); background: #0009; padding: 3px 10px; border-radius: 10px; font-weight: 700; font-size: 12px; }
+  #screen .map header { justify-content: center; gap: 8px; padding: 22px 0 0; }
+  .map header h2 { min-width: 0; text-align: center; font-size: 18px; color: #fff3d0; }
+  #screen .map header button { background: #ffffff1f; padding: 2px 12px; font-size: 20px; }
+  .map .board { flex: 1; min-height: 0; width: 100%; }
+  .hexa { cursor: pointer; }
+  .hexa .rim { fill: #3b2a18; } .hexa .edge { fill: none; stroke: #14111f; stroke-width: 2.5; }
+  .hexa.on .edge { stroke: #7dff5a; stroke-width: 4; }
+  .hexa.closed .land { filter: grayscale(1) brightness(0.7); }
+  .hexa .pin { fill: #b9824a; stroke: #14111f; stroke-width: 2; } .hexa.on .pin { fill: #27b326; } .hexa.closed .pin { fill: #77738c; }
+  .hexa text { fill: #fff; font: 800 13px system-ui, sans-serif; text-anchor: middle; }
+  .hexa .caption { font-size: 11px; }
+  .loot-line { text-align: center; font-size: 11px; color: #9fc0e0; }
+  .map footer { display: flex; align-items: flex-end; gap: 4px; flex: none; }
+  #screen .nav { position: relative; background: none; display: flex; flex-direction: column; align-items: center; padding: 2px 8px; min-width: 56px; color: #fff3d0; }
+  #screen .nav svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #000a); color: #f2c230; }
+  .nav span { font-size: 11px; }
+  .nav u { position: absolute; top: 0; right: 10px; width: 11px; height: 11px; border-radius: 50%; background: #ff4d3d; border: 2px solid #fff; }
+  #screen .fight { margin-left: auto; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 17px; padding: 7px 14px; border: 2px solid #f2c230; }
+  .fight svg { width: 30px; height: 30px; } .fight small { display: block; font-size: 11px; font-weight: 400; }
+  .stars { display: flex; justify-content: center; gap: 8px; } .stars i { width: 42px; height: 42px; color: #55506e; } .stars i.on { color: #ffd23f; } .stars svg { width: 100%; height: 100%; }
+  /* Choix d'un bonus entre deux salles. */
+  #boons { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0009; }
+  #boons[hidden] { display: none; }
+  #boons h2 { font: 700 22px Georgia, serif; color: #f2c230; }
+  #cards { display: flex; gap: 10px; padding: 0 12px; }
+  #cards button { width: 170px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #25233a; border: 2px solid #f2c230; padding: 12px 8px; }
+  #cards button span.tile { width: 58px; height: 58px; }
+  #cards button > span:last-child { font-weight: 400; font-size: 12px; color: #c9c4d6; }
+  #app:has(#boons:not([hidden])) #place { display: none; }
+  #screen .map button:disabled { opacity: 0.35; }
   h1 { font: 700 30px/1.2 Georgia, serif; color: #f2c230; }
 </style>
 </head>
@@ -167,7 +202,8 @@
   </div>
   <div id="village"><span id="purse"></span><div id="labels"></div><button id="reset">Recommencer</button><button id="credits">Crédits</button><p id="thanks" hidden>Modèles 3D : KayKit, par Kay Lousberg (CC0).<br>Icônes : game-icons.net, par Lorc, Delapouite et contributeurs (CC BY 3.0).</p></div>
   <div id="screen" hidden></div>
-  <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="pause" aria-label="Pause">II</button></div></div>
+  <div id="boons" hidden><h2>Choisis un bonus</h2><div id="cards"></div></div>
+  <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="auto" aria-label="Mode automatique">Auto</button><button id="pause" aria-label="Pause">II</button></div></div>
   <div class="skills" id="left"></div>
   <div class="skills" id="right"></div>
   <div id="panel"><div><h1 id="title"></h1><p id="text"></p><ul id="legend" hidden></ul><div id="buttons"><button id="quit" hidden>Abandonner</button><button id="go"></button></div></div></div>

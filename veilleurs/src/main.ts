@@ -1,13 +1,17 @@
 import * as THREE from 'three';
-import { ACTIVES, DUNGEONS, TRAVEL } from './config.ts';
+import { ACTIVES, TRAVEL } from './config.ts';
 import type { HeroKind } from './config.ts';
-import { VERSION, createState, order, step, useSkill } from './sim.ts';
+import { VERSION, chooseBoon, createState, order, step, useSkill } from './sim.ts';
+import { autoplay } from './auto.ts';
+import { boonById } from './boons.ts';
+import { resetMap, showMap } from './map.ts';
+import type { MapActions } from './map.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
 import { createVillage } from './village.ts';
 import type { Building } from './village.ts';
 import { loadModels } from './models.ts';
-import { ICONS, svg } from './icons.ts';
+import { ICONS, svg, tile } from './icons.ts';
 import * as P from './progress.ts';
 import * as ui from './ui.ts';
 import { createPreview } from './preview.ts';
@@ -66,53 +70,104 @@ function setMode(next: typeof mode) {
   $('panel').hidden = next !== 'pause' && next !== 'loading';
 }
 
-function goVillage() {
-  ui.hide();
-  setMode('village');
+function leaveRun() {
   bars.forEach(b => b.remove());
   bars.clear();
   $('place').textContent = '';
+  $('boons').hidden = true;
 }
 
-const actions: ui.Actions = {
-  close: goVillage,
+// La carte est l'accueil ; le village est un écran à part.
+function goHome() {
+  leaveRun();
+  setMode('screen');
+  showMap(save, mapActions);
+}
+function goVillage() {
+  ui.hide();
+  leaveRun();
+  setMode('village');
+}
+
+const actions: ui.Actions = { close: goHome, changed: persist };
+
+const mapActions: MapActions = {
   changed: persist,
-  start(dungeon) {
+  go(where) {
+    if (where === 'village') return goVillage();
+    setMode('screen');
+    if (where === 'heros') ui.showHeroes(save, actions);
+    if (where === 'forge') ui.showForge(save, actions);
+    if (where === 'taverne') ui.showTavern(save, actions);
+  },
+  start(chapter, level) {
     ui.hide();
     view.reset();
-    state = createState(P.runFor(save, dungeon));
+    state = createState({ ...P.runFor(save, chapter, level), rogue: true }, 1 + Math.floor(Math.random() * 1e6));
     selected = null;
+    offered = '';
     skillBar();
     setMode('play');
   },
 };
 
+// Entre deux salles : trois bonus au choix. En mode Auto, le premier est pris.
+let offered = '';
+function boons() {
+  const key = state.offer.join();
+  if (save.auto && state.offer.length) chooseBoon(state, state.offer[0]);
+  $('boons').hidden = !state.offer.length || mode !== 'play';
+  if (!state.offer.length || key === offered) return;
+  offered = key;
+  $('cards').innerHTML = state.offer.map(id => {
+    const b = boonById(id);
+    return `<button data-boon="${id}">${tile(b.glyph, b.color)}<b>${b.name}</b><span>${b.text}</span></button>`;
+  }).join('');
+}
+$('cards').addEventListener('click', e => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-boon]');
+  if (el) chooseBoon(state, el.dataset.boon!);
+});
+
+function autoButton() {
+  $('auto').classList.toggle('on', save.auto);
+  $('auto').setAttribute('aria-pressed', `${save.auto}`);
+}
+$('auto').addEventListener('click', () => {
+  save.auto = !save.auto;
+  persist();
+  autoButton();
+});
+
 // Fin d'expédition (victoire, défaite ou abandon) : les récompenses sont données une seule fois.
 function finish() {
   const won = state.status === 'won';
-  const rooms = won ? DUNGEONS[state.dungeon].waves.length : state.wave;
-  const prize = P.reward(save, state.dungeon, rooms, won);
+  const rooms = won ? state.waves.length : state.wave;
+  const stars = won ? P.rate(state) : 0;
+  const prize = P.reward(save, state.dungeon, rooms, won, state.level, stars, Date.now());
+  resetMap();
   persist();
   setMode('screen');
-  ui.showReward(won, state.dungeon, rooms, prize, actions);
+  $('boons').hidden = true;
+  ui.showReward(won, state.waves.length, rooms, stars, prize, actions);
 }
 
 function showPause() {
   setMode('pause');
   $('title').textContent = 'Pause';
-  $('text').textContent = 'Abandonner garde les récompenses des salles déjà nettoyées.';
+  $('text').textContent = state.boons.length ? `Bonus : ${state.boons.map(id => boonById(id).name).join(', ')}` : 'Abandonner garde les récompenses des salles déjà nettoyées.';
   $('go').textContent = 'Reprendre';
   $('legend').hidden = false;
   $('quit').hidden = false;
 }
 
-const LABELS: Record<Building, string> = { donjons: 'Donjons', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
+const LABELS: Record<Building, string> = { donjons: 'Carte', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
 function openBuilding(b: Building) {
   if (mode !== 'village') return;
   if (b === 'autel') return;
   if (b === 'forge' && P.playerLevel(save) < P.UNLOCK.forge) return;
   setMode('screen');
-  if (b === 'donjons') ui.showMap(save, actions);
+  if (b === 'donjons') return goHome();
   if (b === 'heros') ui.showHeroes(save, actions);
   if (b === 'forge') ui.showForge(save, actions);
   if (b === 'taverne') ui.showTavern(save, actions);
@@ -189,7 +244,7 @@ stage.addEventListener('pointerup', e => {
 stage.addEventListener('pointercancel', () => (drag = null));
 
 $('go').addEventListener('click', () => { if (mode === 'pause') setMode('play'); });
-$('pause').addEventListener('click', () => { if (mode === 'play') showPause(); });
+$('pause').addEventListener('click', () => { if (mode === 'play') { $('boons').hidden = true; offered = ''; showPause(); } });
 $('quit').addEventListener('click', () => { if (mode === 'pause') finish(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
 
@@ -205,6 +260,8 @@ $('reset').addEventListener('click', () => {
   armed = 0;
   save = P.newSave();
   persist();
+  resetMap();
+  autoButton();
   $('reset').textContent = 'Recommencer';
 });
 
@@ -265,12 +322,11 @@ function hud() {
     b.style.setProperty('--left', `${left * 360}deg`);
     b.lastElementChild!.textContent = hero.hp <= 0 ? 'K.O.' : hero.skill > 0 ? `${Math.ceil(hero.skill)}` : '';
   }
-  const dungeon = DUNGEONS[state.dungeon];
-  $('wave').textContent = `Salle ${state.wave + 1} / ${dungeon.waves.length}`;
+  $('wave').textContent = `Salle ${state.wave + 1} / ${state.waves.length}`;
 
   // Annonce entre deux salles.
   const resting = state.pan > 0 && state.travel < TRAVEL.rest;
-  $('place').textContent = state.phase !== 'travel' ? '' : resting ? 'Salle nettoyée !' : dungeon.rooms[state.wave];
+  $('place').textContent = state.phase !== 'travel' ? '' : resting ? 'Salle nettoyée !' : state.rooms[state.wave];
 
   const hero = drag && state.units.find(u => u.id === drag!.id);
   line.style.display = hero ? '' : 'none';
@@ -302,13 +358,18 @@ function numbers() {
 
 // Pas de temps fixe : même vitesse sur un écran 60 Hz ou 120 Hz.
 const STEP = 1 / 60;
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, pilot = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (mode === 'play') {
     acc += dt;
-    while (acc >= STEP) { step(state, STEP); acc -= STEP; }
+    while (acc >= STEP) {
+      if (save.auto && (pilot += STEP) >= 0.4) { pilot = 0; autoplay(state); }
+      step(state, STEP);
+      acc -= STEP;
+    }
+    boons();
   }
   if (mode === 'play' || mode === 'pause') {
     view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
@@ -353,7 +414,8 @@ async function boot(saved: unknown) {
   layout();
   const old = saved as Snapshot | undefined;
   if (old?.save) save = P.parseSave(JSON.stringify(old.save));
-  if (old?.run?.v === VERSION) { state = old.run; skillBar(); showPause(); } else goVillage();
+  if (old?.run?.v === VERSION) { state = old.run; skillBar(); showPause(); } else goHome();
+  autoButton();
   requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => ({ save, run: mode === 'play' || mode === 'pause' ? state : undefined }));

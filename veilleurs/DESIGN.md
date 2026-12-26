@@ -44,3 +44,10 @@ Chaque classe a son type d'arme : épées pour le gardien, le barbare et la vole
 ## Interface
 
 Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le détail s'affiche à côté quand on touche.
+
+## Boucle rogue-like idle
+
+- La carte est l'accueil : un chapitre par donjon, cinq niveaux (boss au dernier), un trésor, trois étoiles par niveau.
+- Pendant l'expédition : un bonus au choix entre deux salles, perdu à la fin.
+- Mode Auto : le groupe se bat seul, le joueur peut reprendre la main.
+- Au repos : de l'or s'accumule, huit heures au maximum.

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/progress.ts';
-import { createState, order, step, useSkill } from '../src/sim.ts';
+import { chooseBoon, createState, order, step, useSkill } from '../src/sim.ts';
+import { autoplay } from '../src/auto.ts';
+import { BOSS_LEVEL, LEVELS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
 
 // Joueur simulé, raisonnable mais pas parfait.
@@ -208,4 +210,48 @@ test('équilibre : le premier donjon se gagne en jouant, le second demande de pr
     strong.items.push({ uid: i * 2 + 1, id: `${P.familyOf(h)}2`, by: h, plus: 0 }, { uid: i * 2 + 2, id: 'torse2', by: h, plus: 0 });
   });
   assert.equal(play(strong, 1).status, 'won');
+});
+
+test('niveaux : un à la fois, étoiles gardées, trésor au dernier', () => {
+  const save = P.newSave();
+  assert.equal(P.levelUnlocked(save, 0, 1), false);
+  assert.equal(P.reward(save, 0, 3, true, 0, 2, 1000).item, null);
+  P.reward(save, 0, 3, true, 0, 1, 2000);
+  assert.equal(P.starsOf(save, 0, 0), 2, 'la meilleure note reste');
+  assert.equal(P.levelUnlocked(save, 0, 1), true);
+  assert.deepEqual(P.nextLevel(save), { chapter: 0, level: 1 });
+  assert.equal(P.reward(save, 0, 4, true, BOSS_LEVEL, 3, 3000).item, 'croc');
+});
+
+test('or au repos : après une victoire, plafonné à huit heures', () => {
+  const save = P.newSave(), hour = 3600000;
+  assert.equal(P.idleGold(save, hour), 0);
+  P.reward(save, 0, 3, true, 0, 1, hour);
+  assert.equal(P.idleGold(save, 3 * hour), 2 * P.idleRate(save));
+  assert.equal(P.idleGold(save, 100 * hour), 8 * P.idleRate(save));
+  const before = save.gold;
+  P.collectIdle(save, 100 * hour);
+  assert.equal(save.gold, before + 8 * P.idleRate(save));
+  assert.equal(P.idleGold(save, 100 * hour), 0);
+});
+
+test('en mode Auto, chaque niveau du premier chapitre se gagne ; un bonus attend un choix', () => {
+  for (let level = 0; level < LEVELS.length; level++) {
+    const s = createState({ ...P.runFor(P.newSave(), 0, level), rogue: true }, 7);
+    let offers = 0;
+    for (let i = 0; i < 60 * 600 && s.status === 'playing'; i++) {
+      if (s.offer.length) {
+        const x = s.units[0].x;
+        step(s, 1 / 60);
+        assert.equal(s.units[0].x, x, 'le voyage attend');
+        chooseBoon(s, s.offer[0]);
+        offers++;
+      }
+      if (i % 24 === 0) autoplay(s);
+      step(s, 1 / 60);
+    }
+    console.log(`niveau ${level + 1} : ${s.status}, ${Math.round(s.time / s.waves.length)} s/salle, ${s.downs} tombé(s)`);
+    assert.equal(s.status, 'won', `niveau ${level + 1}`);
+    assert.equal(offers, s.waves.length - 1);
+  }
 });
