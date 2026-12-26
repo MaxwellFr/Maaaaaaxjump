@@ -1,4 +1,4 @@
-import { SKILLS, STATS, WAVES } from './config.ts';
+import { SKILLS, STAGES, STATS, TRAVEL, WAVES } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { VERSION, createState, order, step, useSkill } from './sim.ts';
 import type { State, Unit } from './sim.ts';
@@ -109,11 +109,18 @@ function hud() {
   for (const kind of skills) {
     const hero = state.units.find(u => u.kind === kind)!;
     const b = $<HTMLButtonElement>(`skill-${kind}`);
-    b.disabled = hero.hp <= 0 || hero.skill > 0;
+    b.disabled = hero.hp <= 0 || hero.skill > 0 || state.phase !== 'fight';
     const wait = hero.hp <= 0 ? ' (K.O.)' : hero.skill > 0 ? ` ${Math.ceil(hero.skill)} s` : '';
     b.textContent = SKILLS[kind].label + wait;
   }
   $('wave').textContent = `Vague ${state.wave + 1} / ${WAVES.length}`;
+
+  // Fondu entre deux salles et nom du lieu à l'arrivée.
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const dark = state.phase === 'leaving' ? clamp((state.travel - (TRAVEL.leave - TRAVEL.fade)) / TRAVEL.fade)
+    : state.phase === 'arriving' && state.wave > 0 ? clamp(1 - state.travel / TRAVEL.fade) : 0;
+  $('fade').style.opacity = `${dark}`;
+  $('place').textContent = state.phase === 'arriving' ? STAGES[state.wave] : state.phase === 'cleared' ? 'Salle nettoyée !' : '';
 
   const hero = drag && state.units.find(u => u.id === drag!.id);
   line.style.display = hero ? '' : 'none';

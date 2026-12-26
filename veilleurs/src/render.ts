@@ -156,6 +156,7 @@ export function createView(host: HTMLElement, models: Models) {
   base.position.y = -0.08;
   scene.add(base);
   const TILE = 3;
+  const tiles: { material: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
   for (let i = -4; i <= 3; i++) {
     for (let j = -3; j <= 2; j++) {
       const x = i * TILE + TILE / 2, z = j * TILE + TILE / 2;
@@ -163,16 +164,17 @@ export function createView(host: HTMLElement, models: Models) {
       const tile = prop(!inside && (i * 7 + j * 5) % 3 === 0 ? 'floorRocks' : 'floor', x, z, { width: TILE, shadow: false });
       // Le dessus des dalles doit être à la hauteur zéro.
       tile.position.y = -new THREE.Box3().setFromObject(tile).max.y - (inside ? 0 : 0.03);
-      if (!inside) tile.traverse(o => {
+      tile.traverse(o => {
         const m = o as THREE.Mesh;
-        if (m.isMesh) { const dim = (m.material as THREE.MeshStandardMaterial).clone(); dim.color.multiplyScalar(0.55); m.material = dim; }
+        if (!m.isMesh) return;
+        const own = (m.material as THREE.MeshStandardMaterial).clone();
+        if (!inside) own.color.multiplyScalar(0.55);
+        m.material = own;
+        tiles.push({ material: own, base: own.color.clone() });
       });
     }
   }
-  for (let i = -4; i <= 3; i++) prop(i === -2 || i === 1 ? 'wallCracked' : 'wall', i * 3 + 1.5, -D - 0.5, { width: 3 });
-  for (const x of [-7.5, -1.5, 4.5]) prop('bannerBlue', x, -D, { width: 1.3, y: 0.5 });
-  for (const x of [-4.5, 7.5]) prop('bannerRed', x, -D, { width: 1.3, y: 0.5 });
-  const flames: { light?: THREE.PointLight; sprite: THREE.Sprite; phase: number }[] = [];
+  const flames: { light: THREE.PointLight; sprite: THREE.Sprite; phase: number }[] = [];
   const glow = glowTexture();
   const sprite = (color: number, size: number) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -189,16 +191,57 @@ export function createView(host: HTMLElement, models: Models) {
     scene.add(light);
     flames.push({ light, sprite: flame, phase: i * 2.1 });
   }
-  // Les côtés : celui qui est devant la caméra en portrait est masqué.
-  const sides = [-1, 1].map(s => {
-    const g = new THREE.Group();
-    scene.add(g);
-    for (const z of [-D + 0.3, D - 0.3]) prop('pillar', s * (W + 0.6), z, { width: 1.1, parent: g });
-    prop('barrel', s * (W + 0.7), -1.6, { width: 1.1, parent: g });
-    prop(s < 0 ? 'crates' : 'chest', s * (W + 0.8), 1.2, { width: 1.3, ry: -s * Math.PI / 2, parent: g });
-    prop('rubble', s * (W + 2.6), 3.5, { width: 2.2, parent: g });
-    return g;
+
+  // Un décor par salle : mur du fond, côtés et ambiance.
+  type Item = [ModelName, number, number, number];   // modèle, x (ou décalage), z, largeur
+  const PLACES: { sky: number; flame: number; floor: number; walls: ModelName[]; banners: Item[]; left: Item[]; right: Item[]; inner: Item[] }[] = [
+    { sky: 0x141826, flame: 0xff8a33, floor: 0xffffff, walls: ['wall', 'wall', 'wallCracked', 'wall', 'wall', 'wallCracked', 'wall', 'wall'],
+      banners: [['bannerBlue', -7.5, 0, 1.3], ['bannerRed', -4.5, 0, 1.3], ['bannerBlue', -1.5, 0, 1.3], ['bannerBlue', 4.5, 0, 1.3], ['bannerRed', 7.5, 0, 1.3]],
+      left: [['barrel', 0.7, -1.6, 1.1], ['crates', 0.8, 1.2, 1.3]], right: [['barrel', 0.7, -1.6, 1.1], ['chest', 0.8, 1.2, 1.3]], inner: [] },
+    { sky: 0x0b1416, flame: 0x4dffb0, floor: 0x8fb5a8, walls: ['wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wallCracked'],
+      banners: [], left: [['rubble', 1.2, -2.5, 2], ['rubble', 1.4, 2, 2.4]], right: [['rubble', 1.2, 1, 2.2], ['rubble', 1.6, -2.8, 1.8]],
+      inner: [['rubble', -7, -4.2, 1.6], ['rubble', 2, -4.4, 1.3]] },
+    { sky: 0x1d1608, flame: 0xffd24a, floor: 0xf2d9a0, walls: ['wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall'],
+      banners: [['bannerRed', -4.5, 0, 1.3], ['bannerRed', -1.5, 0, 1.3], ['bannerRed', 1.5, 0, 1.3], ['bannerRed', 4.5, 0, 1.3]],
+      left: [['chest', 0.8, -2, 1.5], ['barrel', 0.7, 0.3, 1.1], ['chest', 0.9, 2.3, 1.3]], right: [['crates', 0.8, -2, 1.3], ['chest', 0.8, 0.5, 1.6], ['barrel', 0.7, 2.6, 1.1]],
+      inner: [['chest', -7.2, -4.1, 1.3], ['chest', 7.2, -4.1, 1.3]] },
+    { sky: 0x2a0d0a, flame: 0xff3b1f, floor: 0xd98a72, walls: ['wallCracked', 'wall', 'wallCracked', 'wallCracked', 'wall', 'wallCracked', 'wall', 'wallCracked'],
+      banners: [], left: [['rubble', 1.2, -1, 2.6], ['chest', 1, 2.5, 1.3]], right: [['rubble', 1.4, -2, 3], ['rubble', 1.1, 2.4, 2.4]],
+      inner: [['chest', 6.6, -4, 1.4], ['rubble', -6.8, -4.2, 1.8]] },
+  ];
+  const stages = PLACES.map(place => {
+    const root = new THREE.Group();
+    scene.add(root);
+    place.walls.forEach((model, i) => prop(model, (i - 4) * 3 + 1.5, -D - 0.5, { width: 3, parent: root }));
+    for (const [model, x, , width] of place.banners) prop(model, x, -D, { width, y: 0.5, parent: root });
+    for (const [model, x, z, width] of place.inner) prop(model, x, z, { width, parent: root });
+    const sides = [place.left, place.right].map((items, i) => {
+      const s = i === 0 ? -1 : 1;
+      const g = new THREE.Group();
+      root.add(g);
+      for (const z of [-D + 0.3, D - 0.3]) prop('pillar', s * (W + 0.6), z, { width: 1.1, parent: g });
+      for (const [model, x, z, width] of items) prop(model, s * (W + x), z, { width, parent: g, ry: -s * Math.PI / 2 });
+      return g;
+    });
+    return { root, sides, place };
   });
+  let stage = -1;
+  let portrait = false;
+
+  function setStage(i: number) {
+    if (i === stage) return;
+    stage = i;
+    reset();
+    const { place } = stages[i];
+    stages.forEach((st, j) => (st.root.visible = j === i));
+    (scene.background as THREE.Color).set(place.sky);
+    scene.fog!.color.set(place.sky);
+    for (const f of flames) {
+      f.light.color.set(place.flame);
+      (f.sprite.material as THREE.SpriteMaterial).color.set(place.flame);
+    }
+    for (const tile of tiles) tile.material.color.copy(tile.base).multiply(new THREE.Color(place.floor));
+  }
 
   const actors = new Map<number, Actor>();
   let ivoryMap: THREE.Texture | undefined;
@@ -246,9 +289,9 @@ export function createView(host: HTMLElement, models: Models) {
     group.add(body);
     actor.mixer = new THREE.AnimationMixer(body);
     actor.clips = gltf.animations;
-    // Les squelettes surgissent du sol.
-    if (!u.hero) play(actor, 'Spawn_Ground_Skeletons', { once: true, seconds: 1.1 });
-    else play(actor, 'Idle');
+    play(actor, 'Idle');
+    // Chacun regarde déjà dans la bonne direction.
+    body.rotation.y = u.facing;
     return actor;
   }
 
@@ -296,8 +339,8 @@ export function createView(host: HTMLElement, models: Models) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     // En portrait, la caméra pivote : la longueur de l'arène devient verticale.
-    const portrait = h > w;
-    sides[0].visible = !portrait;
+    portrait = h > w;
+    for (const st of stages) st.sides[0].visible = !portrait;
     const yaw = portrait ? -Math.PI / 2 : 0;
     const elev = portrait ? 1.05 : 0.85;
     const halfV = (portrait ? ARENA.x : ARENA.z) + 1.8;
@@ -336,6 +379,7 @@ export function createView(host: HTMLElement, models: Models) {
   }
 
   function sync(s: State, selected: number | null, dt: number, time: number) {
+    setStage(s.wave);
     const seen = new Set<number>();
     for (const u of s.units) {
       seen.add(u.id);
@@ -417,7 +461,7 @@ export function createView(host: HTMLElement, models: Models) {
     for (const f of flames) {
       const flicker = Math.sin(time * 13 + f.phase) * 0.12 + Math.sin(time * 7.3 + f.phase) * 0.1;
       f.sprite.scale.setScalar(1.3 + flicker);
-      if (f.light) f.light.intensity = 14 + flicker * 18;
+      f.light.intensity = 14 + flicker * 18;
     }
     shake = Math.max(0, shake - dt);
     camera.position.copy(home);
@@ -443,5 +487,5 @@ export function createView(host: HTMLElement, models: Models) {
     actors.clear();
   }
 
-  return { resize, sync, reset, toScreen, toGround, height };
+  return { resize, sync, reset: () => { reset(); stage = -1; }, toScreen, toGround, height };
 }

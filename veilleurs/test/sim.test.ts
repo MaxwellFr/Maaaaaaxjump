@@ -8,6 +8,11 @@ const run = (s: State, seconds: number, each?: (s: State) => void) => {
   for (let i = 0; i < seconds * 60 && s.status === 'playing'; i++) { each?.(s); step(s, 1 / 60); }
 };
 const hero = (s: State, kind: string) => s.units.find(u => u.kind === kind)!;
+const ready = () => {
+  const s = createState();
+  while (s.phase !== 'fight') step(s, 1 / 60);
+  return s;
+};
 
 // Joueur simulé : squelettes d'abord, soin du plus blessé, sortir des zones de feu.
 function playWell(s: State) {
@@ -28,13 +33,13 @@ function playWell(s: State) {
 }
 
 test('seule la prêtresse peut viser un allié', () => {
-  const s = createState();
+  const s = ready();
   order(s, hero(s, 'gardien').id, { type: 'target', id: hero(s, 'mage').id });
   assert.equal(hero(s, 'gardien').order, null);
 });
 
 test('la prêtresse soigne un allié blessé', () => {
-  const s = createState();
+  const s = ready();
   const foe = s.units.find(u => !u.hero)!;
   s.units = s.units.filter(u => u.hero).concat(foe);
   foe.x = 8; foe.z = 4; foe.hp = 9999;
@@ -55,4 +60,25 @@ test('en jouant activement, la partie se gagne', () => {
   let tick = 0;
   run(s, 300, st => { if (tick++ % 30 === 0) playWell(st); });
   assert.equal(s.status, 'won', `vague ${s.wave + 1}`);
+});
+
+test('les ennemis attendent que le groupe soit arrivé', () => {
+  const s = createState();
+  const before = s.units.filter(u => !u.hero).map(u => [u.x, u.z]);
+  run(s, 0.5);
+  assert.equal(s.phase, 'arriving');
+  assert.deepEqual(s.units.filter(u => !u.hero).map(u => [u.x, u.z]), before);
+});
+
+test('salle nettoyée : le groupe change de salle et les ennemis y sont déjà', () => {
+  const s = ready();
+  s.units = s.units.filter(u => u.hero);
+  run(s, 1 / 60);
+  assert.equal(s.phase, 'cleared');
+  run(s, 4);
+  assert.equal(s.wave, 1);
+  assert.equal(s.phase, 'arriving');
+  assert.ok(s.units.some(u => !u.hero));
+  run(s, 3);
+  assert.equal(s.phase, 'fight');
 });

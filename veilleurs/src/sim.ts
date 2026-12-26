@@ -1,4 +1,4 @@
-import { ARENA, POWER, SKILLS, SLAM, STATS, WAVES } from './config.ts';
+import { ARENA, POWER, SKILLS, SLAM, STATS, TRAVEL, WAVES } from './config.ts';
 import type { HeroKind, Kind } from './config.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
@@ -19,14 +19,22 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 3; // change quand l’état sauvegardé devient incompatible
+export const VERSION = 4;
+
+// fight : combat ; cleared : salle nettoyée ; leaving / arriving : voyage entre deux salles.
+export type Phase = 'fight' | 'cleared' | 'leaving' | 'arriving';
+
+// Place de chaque héros à l'entrée d'une salle.
+const PARTY: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]];
+const OUTSIDE = 3; // distance parcourue hors de l'arène // change quand l’état sauvegardé devient incompatible
 
 export interface State {
   v: number;
   units: Unit[];
   wave: number;
   nextId: number;
-  pause: number;      // répit entre deux vagues
+  phase: Phase;
+  travel: number;     // secondes écoulées dans la phase
   taunt: number;
   slamTimer: number;
   slam: { x: number; z: number; t: number } | null;
@@ -40,19 +48,34 @@ function spawn(s: State, kind: Kind, x: number, z: number, hero = false): Unit {
   return u;
 }
 
+// Les ennemis sont déjà en place quand le groupe arrive.
 function spawnWave(s: State) {
   const wave = WAVES[s.wave];
   wave.forEach((kind, i) => {
     const z = ((i + 0.5) / wave.length - 0.5) * ARENA.z * 1.7;
-    spawn(s, kind, ARENA.x - (i % 2) * 1.2, z).facing = -Math.PI / 2;
+    const x = kind === 'dragon' ? 5 : 4.5 - (i % 3) * 1.3 + (s.wave % 2) * (i % 2) * 2.2;
+    spawn(s, kind, x, z).facing = -Math.PI / 2;
   });
 }
 
+// Le groupe se présente à l'entrée de la salle.
+function enter(s: State) {
+  s.phase = 'arriving';
+  s.travel = 0;
+  for (const [kind, x, z] of PARTY) {
+    const h = s.units.find(u => u.kind === kind)!;
+    h.x = x - ARENA.x - OUTSIDE + 3;
+    h.z = z;
+    h.order = null;
+    h.facing = Math.PI / 2;
+  }
+}
+
 export function createState(): State {
-  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, pause: 0, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
-  const party: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]];
-  for (const [kind, x, z] of party) spawn(s, kind, x, z, true).facing = Math.PI / 2;
+  const s: State = { v: VERSION, units: [], wave: 0, nextId: 1, phase: 'arriving', travel: 0, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
+  for (const [kind, x, z] of PARTY) spawn(s, kind, x, z, true);
   spawnWave(s);
+  enter(s);
   return s;
 }
 
@@ -62,7 +85,7 @@ const alive = (u: Unit) => u.hp > 0;
 
 export function order(s: State, heroId: number, o: Order) {
   const hero = s.units.find(u => u.id === heroId && u.hero && alive(u));
-  if (!hero) return;
+  if (!hero || s.phase !== 'fight') return;
   if (o?.type === 'target') {
     const t = s.units.find(u => u.id === o.id && alive(u));
     // Un héros ne peut viser un allié que s'il sait soigner.
@@ -73,7 +96,7 @@ export function order(s: State, heroId: number, o: Order) {
 
 export function useSkill(s: State, kind: HeroKind): boolean {
   const hero = s.units.find(u => u.kind === kind && alive(u));
-  if (!hero || hero.skill > 0 || s.status !== 'playing') return false;
+  if (!hero || hero.skill > 0 || s.status !== 'playing' || s.phase !== 'fight') return false;
   const foes = s.units.filter(u => !u.hero && alive(u));
   // Ne pas gaspiller un sort offensif quand il n’y a personne.
   if ((kind === 'mage' || kind === 'rodeuse') && !foes.length) return false;
@@ -103,10 +126,10 @@ function hurt(s: State, u: Unit, amount: number) {
   s.fx.push({ type: 'hit', x: u.x, z: u.z, amount });
 }
 
-function moveTo(u: Unit, x: number, z: number, dt: number) {
+function moveTo(u: Unit, x: number, z: number, dt: number, boost = 1) {
   const d = Math.hypot(x - u.x, z - u.z);
   if (d < 0.001) return;
-  const step = Math.min(d, STATS[u.kind].speed * dt);
+  const step = Math.min(d, STATS[u.kind].speed * boost * dt);
   u.facing = Math.atan2(x - u.x, z - u.z);
   u.x += ((x - u.x) / d) * step;
   u.z += ((z - u.z) / d) * step;
@@ -199,8 +222,39 @@ function separate(units: Unit[]) {
   for (const u of units) { u.x = clamp(u.x, ARENA.x); u.z = clamp(u.z, ARENA.z); }
 }
 
+// Marche vers la sortie, puis de l'entrée jusqu'à sa place.
+function travelStep(s: State, dt: number) {
+  s.travel += dt;
+  for (const u of s.units) u.acted = Math.max(0, u.acted - dt);
+  const heroes = s.units.filter(u => u.hero);
+  if (s.phase === 'cleared') {
+    if (s.travel < TRAVEL.rest) return;
+    s.phase = 'leaving';
+    s.travel = 0;
+    for (const h of heroes) h.order = null;
+  } else if (s.phase === 'leaving') {
+    for (const h of heroes) if (alive(h)) moveTo(h, ARENA.x + OUTSIDE, h.z, dt, 1.6);
+    if (s.travel < TRAVEL.leave) return;
+    s.wave++;
+    // En chemin, le groupe reprend son souffle (et se relève).
+    for (const h of heroes) h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
+    s.units = heroes;
+    spawnWave(s);
+    enter(s);
+  } else {
+    let arrived = true;
+    for (const [kind, x, z] of PARTY) {
+      const h = heroes.find(u => u.kind === kind)!;
+      moveTo(h, x, z, dt, 1.4);
+      if (dist(h, { x, z }) > 0.05) arrived = false;
+    }
+    if (arrived) { s.phase = 'fight'; s.travel = 0; }
+  }
+}
+
 export function step(s: State, dt: number) {
   if (s.status !== 'playing') return;
+  if (s.phase !== 'fight') return travelStep(s, dt);
   s.taunt = Math.max(0, s.taunt - dt);
   for (const u of s.units) {
     u.timer = Math.max(0, u.timer - dt);
@@ -216,12 +270,8 @@ export function step(s: State, dt: number) {
   if (!s.units.some(u => u.hero && alive(u))) { s.status = 'lost'; return; }
   if (s.units.some(u => !u.hero)) return;
   if (s.wave === WAVES.length - 1) { s.status = 'won'; return; }
-  if (s.pause === 0) s.pause = 2;
-  s.pause = Math.max(0, s.pause - dt);
-  if (s.pause === 0) {
-    s.wave++;
-    // Entre deux vagues, le groupe reprend son souffle (et se relève).
-    for (const h of s.units) if (h.hero) h.hp = Math.min(STATS[h.kind].hp, h.hp + STATS[h.kind].hp * 0.4);
-    spawnWave(s);
-  }
+  s.phase = 'cleared';
+  s.travel = 0;
+  s.taunt = 0;
+  s.slam = null;
 }

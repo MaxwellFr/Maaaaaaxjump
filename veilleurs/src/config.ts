@@ -31,6 +31,10 @@ export const WAVES: EnemyKind[][] = [
   ['dragon', 'squelette', 'squelette'],
 ];
 
+// Un lieu par vague.
+export const STAGES = ['La cour des bannières', 'La crypte oubliée', 'La salle du trésor', 'L’antre de Vharn'];
+export const TRAVEL = { rest: 1.2, leave: 2.2, fade: 0.6 };
+
 export const SKILLS: Record<HeroKind, { label: string; cooldown: number }> = {
   gardien:   { label: 'Provocation', cooldown: 10 },
   pretresse: { label: 'Lumière', cooldown: 14 },
