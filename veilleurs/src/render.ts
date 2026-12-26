@@ -5,6 +5,7 @@ import type { Kind } from './config.ts';
 import { cameraShift } from './sim.ts';
 import type { State, Unit } from './sim.ts';
 import type { ModelName, Models } from './models.ts';
+import { THEMES } from './themes.ts';
 
 interface Look {
   model: ModelName;
@@ -128,7 +129,7 @@ export function createView(host: HTMLElement, models: Models) {
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x141826);
+  scene.background = new THREE.Color(THEMES.cour.sky);
   scene.fog = new THREE.Fog(0x141826, 40, 75);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
   scene.add(new THREE.HemisphereLight(0xb9c8ff, 0x3a2c28, 1.5));
@@ -142,13 +143,7 @@ export function createView(host: HTMLElement, models: Models) {
   // Un seul donjon continu : quatre salles côte à côte, qui débordent largement de l'écran.
   const W = ARENA.x + 1, D = ARENA.z + 1;
   const LEFT = -36, RIGHT = SPAN * (STAGES.length - 1) + 36;
-  const moods = [
-    { sky: 0x141826, flame: 0xff8a33, floor: 0xffffff },
-    { sky: 0x0b1416, flame: 0x4dffb0, floor: 0x8fb5a8 },
-    { sky: 0x1d1608, flame: 0xffd24a, floor: 0xf2d9a0 },
-    { sky: 0x2a0d0a, flame: 0xff3b1f, floor: 0xd98a72 },
-  ];
-  const roomAt = (x: number) => Math.max(0, Math.min(moods.length - 1, Math.round(x / SPAN)));
+  const theme = THEMES.cour;
 
   function prop(name: ModelName, x: number, z: number, opts: { width?: number; y?: number; ry?: number } = {}) {
     const o = models[name].scene.clone();
@@ -200,7 +195,7 @@ export function createView(host: HTMLElement, models: Models) {
     for (let j = -6; j < 6; j++) {
       const cx = x + TILE / 2, cz = j * TILE + TILE / 2;
       const inside = Math.abs(cz) < D;
-      const tint = new THREE.Color(moods[roomAt(cx)].floor).multiplyScalar(inside ? 1 : 0.8);
+      const tint = new THREE.Color(theme.floor).multiplyScalar(inside ? 1 : 0.8);
       (!inside && Math.abs(Math.round(cx) * 7 + j * 13) % 5 === 0 ? rockPlaces : floorPlaces).push({ x: cx, z: cz, tint });
     }
   }
@@ -214,24 +209,34 @@ export function createView(host: HTMLElement, models: Models) {
 
   const walls: typeof floorPlaces = [], cracked: typeof floorPlaces = [];
   for (let x = LEFT, i = 0; x < RIGHT; x += 3, i++) {
-    const room = roomAt(x + 1.5);
-    const broken = room === 1 || room === 3 ? i % 3 !== 0 : i % 5 === 2;
-    const tint = new THREE.Color(moods[room].floor).lerp(new THREE.Color(0xffffff), 0.4);
+    const broken = i % 5 === 2;
+    const tint = new THREE.Color(theme.floor);
     (broken ? cracked : walls).push({ x: x + 1.5, z: -D - 0.5, tint });
   }
   repeat('wall', 3, walls);
   repeat('wallCracked', 3, cracked);
 
-  // Ornements de chaque salle : [modèle, décalage x, z, largeur, hauteur]
+  // Ornements de chaque salle : [modèle, décalage x, z, largeur, hauteur].
+  // Même style partout, éléments différents ; la salle du boss est la plus chargée.
   type Item = [ModelName, number, number, number, number?];
   const banner = (name: ModelName, x: number): Item => [name, x, -D, 1.3, 0.5];
   const ROOMS: Item[][] = [
+    // La cour : des bannières.
     [banner('bannerBlue', -7.5), banner('bannerRed', -4.5), banner('bannerBlue', -1.5), banner('bannerBlue', 4.5), banner('bannerRed', 7.5),
       ['crates', -8.6, -4.6, 1.3], ['barrel', 8.6, -4.6, 1.1]],
-    [['rubble', -7, -4.4, 1.8], ['rubble', 2, -4.6, 1.4], ['rubble', 8.4, 5.6, 2.4]],
-    [banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5),
-      ['chest', -7.2, -4.4, 1.4], ['chest', 7.2, -4.4, 1.4], ['barrel', -8.8, 5.6, 1.1], ['chest', 8.6, 5.6, 1.5]],
-    [['chest', 6.6, -4.3, 1.4], ['rubble', -6.8, -4.4, 2], ['rubble', 9.5, -2.5, 2.6], ['rubble', -8.8, 5.8, 2.4]],
+    // La réserve : tonneaux et caisses.
+    [banner('bannerBlue', -3), banner('bannerBlue', 3),
+      ['barrel', -8, -4.8, 1.2], ['barrel', -6.7, -5, 1.2], ['barrel', -7.4, -3.9, 1], ['crates', -2, -4.8, 1.5], ['crates', 6, -4.8, 1.6],
+      ['barrel', 7.8, -4.7, 1.2], ['crates', -7.5, 5.8, 1.5], ['barrel', 8, 5.8, 1.2]],
+    // La salle effondrée : piliers et éboulis.
+    [['pillar', -6, -5.2, 1.2], ['pillar', -1.5, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 7.5, -5.2, 1.2],
+      ['rubble', -8.2, -4.2, 2], ['rubble', 0.8, -4.6, 1.6], ['rubble', 8.2, 5.7, 2.4], ['rubble', -7.8, 5.9, 1.8]],
+    // L'antre du dragon : trésor amassé, bannières rouges et ruines.
+    [banner('bannerRed', -7.5), banner('bannerRed', -4.5), banner('bannerRed', -1.5), banner('bannerRed', 1.5), banner('bannerRed', 4.5), banner('bannerRed', 7.5),
+      ['pillar', -9, -4.9, 1.3], ['pillar', -3, -5.2, 1.2], ['pillar', 3, -5.2, 1.2], ['pillar', 9, -4.9, 1.3],
+      ['chest', -7.2, -4.4, 1.5], ['chest', -5.4, -5, 1.2], ['chest', 5.4, -5, 1.3], ['chest', 7.2, -4.3, 1.7], ['chest', 0, -5.1, 1.4],
+      ['rubble', -8.8, -2.6, 2.2], ['rubble', 9.6, -1.5, 2.6], ['rubble', 9.8, 2.6, 2.4],
+      ['chest', 8.6, 5.6, 1.6], ['chest', -8.6, 5.6, 1.5], ['barrel', -6.8, 6, 1.2], ['crates', 6.6, 6, 1.4]],
   ];
   ROOMS.forEach((items, i) => {
     for (const [model, x, z, width, y] of items) prop(model, i * SPAN + x, z, { width, y });
@@ -255,17 +260,18 @@ export function createView(host: HTMLElement, models: Models) {
     return s;
   };
   const flames: THREE.Sprite[] = [];
-  moods.forEach((mood, i) => {
-    for (const x of [-6, 0, 6]) {
+  const TORCHES = [[-6, 0, 6], [-6, 0, 6], [-6, 0, 6], [-9, -6, -3, 0, 3, 6, 9]];
+  TORCHES.forEach((xs, i) => {
+    for (const x of xs) {
       prop('torch', i * SPAN + x, -D, { width: 0.45, y: 1.1 });
-      const flame = sprite(mood.flame, 1.3);
+      const flame = sprite(theme.flame, 1.3);
       flame.position.set(i * SPAN + x, 2.3, -D + 0.45);
       flames.push(flame);
     }
   });
   // Trois lumières seulement : elles accompagnent la caméra.
   const lights = [-6, 0, 6].map(x => {
-    const light = new THREE.PointLight(0xff8a33, 14, 11, 1.8);
+    const light = new THREE.PointLight(theme.flame, 14, 11, 1.8);
     light.position.set(x, 2.4, -D + 1);
     scene.add(light);
     return { light, x };
@@ -274,15 +280,6 @@ export function createView(host: HTMLElement, models: Models) {
 
   let offset = 0;   // abscisse de la salle actuelle
   let focus = 0;    // abscisse regardée par la caméra
-  const from = new THREE.Color(), to = new THREE.Color();
-  function blend(target: THREE.Color, key: 'sky' | 'flame') {
-    const room = Math.max(0, Math.min(moods.length - 1, focus / SPAN));
-    const i = Math.floor(room);
-    from.set(moods[i][key]);
-    to.set(moods[Math.min(moods.length - 1, i + 1)][key]);
-    target.copy(from).lerp(to, room - i);
-  }
-
   const actors = new Map<number, Actor>();
   let ivoryMap: THREE.Texture | undefined;
   const ringMesh = (r: number, color: number) => {
@@ -421,8 +418,6 @@ export function createView(host: HTMLElement, models: Models) {
     offset = s.wave * SPAN;
     focus = offset + cameraShift(s);
     look(focus);
-    blend(scene.background as THREE.Color, 'sky');
-    scene.fog!.color.copy(scene.background as THREE.Color);
     moon.position.set(focus + sun.x, sun.y, sun.z);
     moon.target.position.set(focus, 0, 0);
     const seen = new Set<number>();
@@ -507,8 +502,7 @@ export function createView(host: HTMLElement, models: Models) {
     flames.forEach((f, i) => f.scale.setScalar(1.3 + Math.sin(time * 13 + i * 2.1) * 0.12 + Math.sin(time * 7.3 + i) * 0.1));
     lights.forEach(({ light, x }, i) => {
       light.position.x = focus + x;
-      blend(light.color, 'flame');
-      light.intensity = 14 + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
+      light.intensity = (s.wave === STAGES.length - 1 ? 19 : 14) + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
     });
     shake = Math.max(0, shake - dt);
     if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
