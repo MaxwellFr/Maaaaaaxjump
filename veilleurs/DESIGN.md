@@ -57,6 +57,12 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - Le boss de chaque chapitre livre, à chaque victoire, une pièce légendaire de classe encore manquante (six par chapitre).
 - Chaque pièce porte un passif qui change la façon de jouer le héros, et seul ce héros peut la porter.
 
+## Rendu et impact
+
+- Couleurs « cinéma », halos, contre-jour, ombres douces ; mode léger au choix dans la pause, ou automatique si le téléphone peine.
+- Chaque coup se voit : éclair sur la victime, arc de lame, onde de choc et arrêt sur image pour les gros coups ; chaque compétence a sa colonne de lumière.
+- Un boss est présenté en gros plan avant le combat.
+
 ## Direction graphique
 
 - Tout ce qui représente le monde est en 3D, avec les mêmes packs : village, carte, donjons.

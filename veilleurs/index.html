@@ -278,6 +278,13 @@
   #screen .legend { grid-template-columns: auto 1fr auto; }
   #screen .legend.missing { filter: saturate(0.45) brightness(0.85); }
   .note { max-width: 420px; text-align: center; font-size: 15px; text-shadow: 0 2px 0 #0008; }
+  /* Vignettage : le regard reste au centre. */
+  #app[data-scene=run] #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 24px #05060fbb; }
+  #boss { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; pointer-events: none; padding: 10px 0 12px; background: linear-gradient(90deg, #0000, #3a0a08e6 30%, #3a0a08e6 70%, #0000); animation: rise 0.35s ease-out; z-index: 3; }
+  #boss[hidden] { display: none; }
+  #boss b { display: block; font-size: 30px; color: #ffd9a0; text-shadow: 0 3px #000; } #boss small { font-size: 13px; color: #ffb38a; }
+  @keyframes rise { from { translate: 0 30px; opacity: 0; } }
+  #app:has(#boss:not([hidden])) .skills { opacity: 0.25; }
 </style>
 </head>
 <body>
@@ -289,12 +296,13 @@
     <svg><line id="line" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10" style="display:none"/></svg>
   </div>
   <div id="village"><span id="purse"></span><div id="labels"></div><button id="reset">Recommencer</button><button id="credits">Crédits</button><p id="thanks" hidden>Modèles 3D : KayKit, par Kay Lousberg (CC0).<br>Icônes : game-icons.net, par Lorc, Delapouite et contributeurs (CC BY 3.0).</p></div>
+  <div id="boss" hidden></div>
   <div id="screen" hidden></div>
   <div id="boons" hidden><h2>Choisis un bonus</h2><div id="cards"></div></div>
   <div id="top"><span id="wave"></span><div id="corner"><button id="full" aria-label="Plein écran" hidden>⛶</button><button id="auto" aria-label="Mode automatique">Auto</button><button id="pause" aria-label="Pause">II</button></div></div>
   <div class="skills" id="left"></div>
   <div class="skills" id="right"></div>
-  <div id="panel"><div><h1 id="title"></h1><p id="text"></p><ul id="legend" hidden></ul><div id="buttons"><button id="quit" hidden>Abandonner</button><button id="go"></button></div></div></div>
+  <div id="panel"><div><h1 id="title"></h1><p id="text"></p><ul id="legend" hidden></ul><div id="buttons"><button id="quit" hidden>Abandonner</button><button id="quality" hidden></button><button id="go"></button></div></div></div>
 </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

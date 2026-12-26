@@ -11,6 +11,9 @@ import lilita from './assets/lilita.woff2?inline';
 import type { MapActions } from './map.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
+import { createGfx } from './gfx.ts';
+import type { Gfx } from './gfx.ts';
+import { DUNGEONS, isBoss, STATS } from './config.ts';
 import { createVillage } from './village.ts';
 import type { Building } from './village.ts';
 import { loadModels } from './models.ts';
@@ -29,6 +32,7 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 const stage = $('stage');
 let view: ReturnType<typeof createView>;
 let village: ReturnType<typeof createVillage>;
+let gfx: Gfx;
 let preview: ReturnType<typeof createPreview>;
 let world: World;
 const line = $<SVGLineElement>('line');
@@ -187,6 +191,8 @@ function showPause() {
   $('go').textContent = 'Reprendre';
   $('legend').hidden = false;
   $('quit').hidden = false;
+  $('quality').hidden = false;
+  quality();
 }
 
 const LABELS: Record<Building, string> = { donjons: 'Carte', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
@@ -273,6 +279,8 @@ stage.addEventListener('pointercancel', () => (drag = null));
 
 $('go').addEventListener('click', () => { if (mode === 'pause') setMode('play'); });
 $('pause').addEventListener('click', () => { if (mode === 'play') { $('boons').hidden = true; offered = ''; showPause(); } });
+const quality = () => ($('quality').textContent = `Qualité : ${gfx.high ? 'haute' : 'légère'}`);
+$('quality').addEventListener('click', () => { gfx.set(!gfx.high); quality(); layout(); });
 $('quit').addEventListener('click', () => { if (mode === 'pause') finish(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
 
@@ -384,6 +392,14 @@ function numbers() {
   }
 }
 
+// Le nom du boss s'affiche pendant son entrée en scène.
+function bossBanner() {
+  const boss = view.introducing() ? state.units.find(u => isBoss(u.kind)) : undefined;
+  const el = $('boss');
+  el.hidden = !boss;
+  if (boss) el.innerHTML = `<b>${STATS[boss.kind].name}</b><small>${DUNGEONS[state.dungeon].name}</small>`;
+}
+
 // Pas de temps fixe : même vitesse sur un écran 60 Hz ou 120 Hz.
 const STEP = 1 / 60;
 let last = performance.now(), acc = 0, pilot = 0;
@@ -391,7 +407,8 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (mode === 'play') {
-    acc += dt;
+    gfx.measure(dt);
+    acc = view.held() ? 0 : acc + dt;
     while (acc >= STEP) {
       if (save.auto && (pilot += STEP) >= 0.4) { pilot = 0; autoplay(state); }
       step(state, STEP);
@@ -402,6 +419,7 @@ function frame(now: number) {
   if (mode === 'play' || mode === 'pause') {
     view.sync(state, selected, mode === 'pause' ? 0 : dt, now / 1000);
     numbers();
+    bossBanner();
     state.fx = [];
     hud();
     if (mode === 'play' && state.status !== 'playing') finish();
@@ -442,9 +460,10 @@ async function boot(saved: unknown) {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     $('scene').appendChild(renderer.domElement);
     const models = await loadModels();
-    view = createView($('scene'), renderer, models);
-    village = createVillage($('scene'), renderer, models);
-    world = createWorld($('scene'), renderer, models);
+    gfx = createGfx(renderer);
+    view = createView($('scene'), renderer, models, gfx);
+    village = createVillage($('scene'), renderer, models, gfx);
+    world = createWorld($('scene'), models, gfx);
     useWorld(world);
     // Si la police manque, le jeu garde celle du téléphone.
     await new FontFace('Lilita', `url(${lilita})`).load().then(f => document.fonts.add(f)).catch(() => {});

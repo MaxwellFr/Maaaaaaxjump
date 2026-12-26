@@ -7,6 +7,10 @@ import type { ModelName, Models } from './models.ts';
 import { THEMES } from './themes.ts';
 import { makeDragon } from './dragon.ts';
 import { LOOKS, buildBody } from './looks.ts';
+import { ICONS } from './icons.ts';
+import { createEmbers, createImpact } from './impact.ts';
+import type { Gfx } from './gfx.ts';
+import type { HeroKind } from './config.ts';
 import type { Dragon } from './dragon.ts';
 
 interface Actor {
@@ -21,6 +25,8 @@ interface Actor {
   dead: number;
   hero: boolean;
   dragon?: Dragon;
+  skin: THREE.MeshStandardMaterial[];   // matières propres à l'acteur, pour l'éclair d'impact
+  flash: number;
 }
 
 const lambert = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -38,19 +44,25 @@ function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models) {
+export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models, gfx: Gfx) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(THEMES.cour.sky);
   scene.fog = new THREE.Fog(0x141826, 40, 75);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0xb9c8ff, 0x3a2c28, 1.5));
-  const moon = new THREE.DirectionalLight(0xdfe6ff, 1.8);
+  scene.add(new THREE.HemisphereLight(0x9db0f0, 0x2c2030, 0.95));
+  const moon = new THREE.DirectionalLight(0xdfe6ff, 1.35);
   moon.position.set(-6, 14, 7);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
   Object.assign(moon.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
   scene.add(moon);
+  // Contre-jour froid : il détache les silhouettes du sol.
+  const rim = new THREE.DirectionalLight(0x7fb4ff, 1.3);
+  rim.position.set(5, 6, -9);
+  scene.add(rim, rim.target);
+  const impact = createImpact(scene);
+  const embers = createEmbers(scene);
 
   // Un seul donjon continu : quatre salles côte à côte, qui débordent largement de l'écran.
   const W = ARENA.x + 1, D = ARENA.z + 1;
@@ -225,6 +237,19 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
   let offset = 0;   // abscisse de la salle actuelle
   let focus = 0;    // abscisse regardée par la caméra
   const actors = new Map<number, Actor>();
+  // Ombre douce sous chaque combattant.
+  const blob = (() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d')!;
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, 'rgba(0,0,0,.65)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false });
+  })();
+  const blobShape = new THREE.PlaneGeometry(1, 1);
   const ringMesh = (r: number, color: number) => {
     const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.84, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
@@ -237,12 +262,18 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
     const ring = ringMesh(STATS[u.kind].radius + 0.2, u.hero ? 0x3fd0ff : 0xff5a3d);
     group.add(ring);
     scene.add(group);
-    const actor: Actor = { group, ring, playing: '', busy: 0, acted: 0, skill: 0, dead: 0, hero: u.hero };
+    const shadow = new THREE.Mesh(blobShape, blob);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.02;
+    shadow.scale.setScalar(STATS[u.kind].radius * 3.4);
+    group.add(shadow);
+    const actor: Actor = { skin: [], flash: 0, group, ring, playing: '', busy: 0, acted: 0, skill: 0, dead: 0, hero: u.hero };
     group.position.set(u.x + offset, 0, u.z);
     if (u.kind === 'dragon') {
       actor.dragon = makeDragon();
       actor.dragon.root.rotation.y = u.facing;
       group.add(actor.dragon.root);
+      own(actor, actor.dragon.root);
       return actor;
     }
     const look = LOOKS[u.kind];
@@ -255,6 +286,7 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
     const gltf = models[look.model];
     const body = buildBody(u.kind, models);
     group.add(body);
+    own(actor, body);
     actor.mixer = new THREE.AnimationMixer(body);
     actor.clips = gltf.animations;
     play(actor, 'Idle');
@@ -262,6 +294,34 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
     body.rotation.y = u.facing;
     return actor;
   }
+
+  // Chacun sa copie des matières : un coup n'illumine que sa victime.
+  function own(a: Actor, root: THREE.Object3D) {
+    const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    root.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const source = m.material as THREE.MeshStandardMaterial;
+      if (!source.emissive) return;
+      let copy = copies.get(source);
+      if (!copy) {
+        copies.set(source, (copy = source.clone()));
+        copy.userData.base = source.emissive.clone();
+        a.skin.push(copy);
+      }
+      m.material = copy;
+    });
+  }
+  const WHITE = new THREE.Color(0xffffff);
+  function flashing(a: Actor, dt: number) {
+    if (a.flash <= 0) return;
+    a.flash = Math.max(0, a.flash - dt);
+    const k = a.flash / FLASH;
+    for (const m of a.skin) m.emissive.copy(m.userData.base).lerp(WHITE, k * 0.75);
+    // Le choc écrase un instant la silhouette.
+    if (!a.dead) a.group.scale.set(1 + k * 0.08, 1 - k * 0.1, 1 + k * 0.08);
+  }
+  const FLASH = 0.16;
 
   function play(a: Actor, name: string, opts: { once?: boolean; seconds?: number } = {}) {
     if (!a.mixer || (a.playing === name && !opts.once)) return;
@@ -299,6 +359,10 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
   const bolts: { s: THREE.Sprite; color: number; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   const meteors: { s: THREE.Sprite; x: number; z: number; t: number }[] = [];
   let shake = 0;
+  let freeze = 0;                 // arrêt sur image après un coup violent
+  let intro = 0;                  // gros plan sur le boss qui se présente
+  let presented: number | null = null;
+  const INTRO = 2.2;
   let rage = 0, breathe = 0;
   const snout = new THREE.Vector3();
   const home = new THREE.Vector3();
@@ -353,6 +417,12 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
       else if (u.acted > a.acted) play(a, look.attack, { once: true, seconds: 0.6 });
       else if (moved) play(a, 'Running_A');
       else if (a.busy === 0) play(a, 'Idle');
+      const color = u.hero ? new THREE.Color(ICONS[u.kind as HeroKind].color).offsetHSL(0, 0.1, 0.25).getHex() : 0xff6a4a;
+      if (u.skill > a.skill + 0.5) {
+        impact.cast(u.x + offset, u.z, color);
+        burst(u.x + offset, 0.2, u.z, color, 18, 1.4, 3.2, 0.45);
+        shake = Math.max(shake, 0.18);
+      } else if (u.acted > a.acted && STATS[u.kind].range < 1) impact.slash(u.x + offset, u.z, u.facing, color, isBoss(u.kind) ? 2 : 1);
       a.acted = u.acted;
       a.skill = u.skill;
       const body = a.group.getObjectByName('body')!;
@@ -381,6 +451,8 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
       if (u.hp <= 0) {
         if (!a.dead) { play(a, 'Death_A', { once: true }); a.dead = 1; }
       } else animate(a, u, moved, dt, time);
+      // Un boss entre en scène avant le premier échange.
+      if (isBoss(u.kind) && presented !== u.id && s.phase === 'fight') { presented = u.id; intro = INTRO; }
       a.ring.visible = u.hp > 0;
       a.ring.scale.setScalar(u.id === selected ? 1.25 : 1);
       (a.ring.material as THREE.MeshBasicMaterial).opacity = u.id === selected ? 1 : 0.7;
@@ -403,8 +475,10 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
         }
         if (a.dead > 3.2 || a.hero) { scene.remove(a.group); actors.delete(id); continue; }
       }
-      a.mixer?.update(dt);
+      flashing(a, dt);
+      a.mixer?.update(freeze > 0 ? dt * 0.1 : dt);
     }
+    freeze = Math.max(0, freeze - dt);
 
     slam.visible = slamRing.visible = !!s.slam;
     if (s.slam) {
@@ -425,7 +499,20 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
       } else if (fx.type === 'burst') burst(fx.x, 0.5, fx.z, fx.color!, 14, 1.2, 2.4, 0.5);
       else if (fx.type === 'heal') burst(fx.x, 0.3, fx.z, 0x5dff86, 7, 1, 2.2, 0.35);
       else if (fx.type === 'slam') { burst(fx.x, 0.3, fx.z, 0xff5a1f, 36, SLAM.radius * 1.5, 3.5, 0.9); shake = 0.45; }
-      else burst(fx.x, 0.9, fx.z, 0xffd27a, 4, 0.4, 1.2, 0.3);
+      else {
+        const big = (fx.amount ?? 0) >= 45;
+        burst(fx.x, 0.9, fx.z, 0xffd27a, big ? 14 : 6, 0.4, big ? 2.8 : 1.6, big ? 0.42 : 0.3);
+        // La victime est l'acteur le plus proche du point d'impact.
+        let victim: Actor | undefined, best = 0.6;
+        for (const a of actors.values()) {
+          const d = Math.hypot(a.group.position.x - fx.x, a.group.position.z - fx.z);
+          if (d < best) { best = d; victim = a; }
+        }
+        if (victim) victim.flash = FLASH;
+        if (big) { impact.shockwave(fx.x, fx.z, 0xffc86a, 1.7, 0.3); shake = Math.max(shake, 0.16); freeze = 0.07; }
+      }
+      if (fx.type === 'slam') impact.shockwave(fx.x, fx.z, 0xff6a2a, SLAM.radius * 1.5);
+      if (fx.type === 'burst') impact.shockwave(fx.x, fx.z, fx.color!, 1.5);
     }
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
@@ -458,9 +545,27 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
       light.position.x = focus + x;
       light.intensity = (s.wave === ROOM_COUNT - 1 ? 19 : 14) + Math.sin(time * 13 + i * 2.1) * 2.2 + Math.sin(time * 7.3 + i) * 1.8;
     });
+    impact.update(dt);
+    embers.update(focus, time, theme.flame, gfx.high);
+    rim.position.set(focus + 5, 6, -9);
+    rim.target.position.set(focus, 0, 0);
+    if (intro > 0) {
+      intro = Math.max(0, intro - dt);
+      const boss = s.units.find(u => isBoss(u.kind));
+      if (boss) {
+        // Approche, pause sur le boss, retour.
+        const t = 1 - intro / INTRO;
+        const k = Math.min(1, t / 0.3, (1 - t) / 0.25);
+        const ease = k * k * (3 - 2 * k);
+        const to = new THREE.Vector3(boss.x + offset, 1.5, boss.z);
+        camera.position.lerp(home.clone().multiplyScalar(0.48).add(to), ease);
+        camera.lookAt(new THREE.Vector3(focus, 0, 0).lerp(to, ease));
+        camera.updateMatrixWorld();
+      }
+    }
     shake = Math.max(0, shake - dt);
     if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
-    renderer.render(scene, camera);
+    gfx.draw(scene, camera, 0.6);
   }
 
   const v = new THREE.Vector3();
@@ -482,7 +587,12 @@ export function createView(host: HTMLElement, renderer: THREE.WebGLRenderer, mod
     for (const a of actors.values()) scene.remove(a.group);
     actors.clear();
     offset = focus = 0;
+    impact.clear();
+    intro = freeze = 0;
+    presented = null;
   }
 
-  return { resize, sync, reset, toScreen, toGround, height };
+  // Le combat attend pendant le gros plan et l'arrêt sur image.
+  const held = () => intro > 0 || freeze > 0;
+  return { resize, sync, reset, toScreen, toGround, height, held, introducing: () => intro > 0 };
 }

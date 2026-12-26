@@ -5,6 +5,7 @@ import { LEVELS } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { LOOKS, buildBody } from './looks.ts';
 import { makeDragon } from './dragon.ts';
+import type { Gfx } from './gfx.ts';
 import type { ModelName, Models } from './models.ts';
 
 export interface MapView {
@@ -36,7 +37,7 @@ const DECOR: Prop[][][] = [
 ];
 const SKY = [{ sky: 0x8fd0f0, sea: 0x2f8fc4, tint: 0xffffff, grass: 0xb4f0a0 }, { sky: 0x39435e, sea: 0x1d3447, tint: 0x9fc4c0, grass: 0x8fb0b8 }];
 
-export function createWorld(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models) {
+export function createWorld(host: HTMLElement, models: Models, gfx: Gfx) {
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(0x8fd0f0, 30, 60);
   scene.fog = fog;
@@ -175,7 +176,7 @@ export function createWorld(host: HTMLElement, renderer: THREE.WebGLRenderer, mo
     dragon?.update(time, 0, 0);
     clouds.forEach((c, i) => (c.position.x += Math.sin(time * 0.15 + i) * dt * 0.15));
     (marker.material as THREE.MeshBasicMaterial).opacity = 0.65 + 0.35 * Math.sin(time * 4);
-    renderer.render(scene, camera);
+    gfx.draw(scene, camera, 0.22);
   }
 
   return { build, resize, anchor, render };

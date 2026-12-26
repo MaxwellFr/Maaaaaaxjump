@@ -7,6 +7,8 @@ import type { Models } from './models.ts';
 export function createPreview(models: Models) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff3e0, 0x39406a, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 2);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Gfx } from './gfx.ts';
 import type { ModelName, Models } from './models.ts';
 
 // Le village : une vue fixe. Les bâtiments se touchent grâce à des étiquettes placées par-dessus.
@@ -12,7 +13,7 @@ const PLOTS: Record<Building, { model: ModelName; x: number; z: number; size: nu
   autel:   { model: 'village_church', x: 3.4, z: 2.9, size: 2.5, top: 2.8 },
 };
 
-export function createVillage(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models) {
+export function createVillage(host: HTMLElement, renderer: THREE.WebGLRenderer, models: Models, gfx: Gfx) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fc4e8);
   scene.fog = new THREE.Fog(0x8fc4e8, 35, 70);
@@ -78,5 +79,5 @@ export function createVillage(host: HTMLElement, renderer: THREE.WebGLRenderer, 
     return { x: ((v.x + 1) / 2) * host.clientWidth, y: ((1 - v.y) / 2) * host.clientHeight };
   }
 
-  return { resize, anchor, render: () => renderer.render(scene, camera) };
+  return { resize, anchor, render: () => gfx.draw(scene, camera, 0.2) };
 }
