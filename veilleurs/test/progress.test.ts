@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/progress.ts';
-import { chooseBoon, createState, order, step, useSkill } from '../src/sim.ts';
+import { baseRun, chooseBoon, createState, order, step, useSkill } from '../src/sim.ts';
 import { autoplay } from '../src/auto.ts';
 import { BOSS_LEVEL, LEVELS } from '../src/config.ts';
 import type { State } from '../src/sim.ts';
@@ -276,4 +276,41 @@ test('quêtes du jour : progrès, récompense unique, remise à zéro le lendema
   assert.equal(P.claimQuest(save, 'craft'), 0, 'pas encore faite');
   P.refreshQuests(save, '2026-01-02');
   assert.deepEqual(save.quests, { day: '2026-01-02', done: {}, claimed: [] });
+});
+
+test('boss : un légendaire de classe par victoire, réservé à son héros', () => {
+  const save = P.newSave();
+  const got = Array.from({ length: 7 }, () => P.reward(save, 0, 4, true).legend);
+  assert.equal(got[0], 'l_gardien1', 'le groupe parti est servi en premier');
+  assert.equal(new Set(got.slice(0, 6)).size, 6);
+  assert.equal(got[6], null, 'plus rien à trouver');
+  assert.ok(P.canWear('gardien', 'l_gardien1') && !P.canWear('barbare', 'l_gardien1'));
+  assert.equal(P.reward(save, 0, 2, false).legend, null);
+});
+
+test('passifs légendaires : ils comptent en combat', () => {
+  const save = P.newSave();
+  P.reward(save, 0, 4, true);
+  P.equip(save, 'gardien', save.items.find(o => o.id === 'l_gardien1')!.uid);
+  assert.equal(P.runFor(save, 0).perks.gardien.aura, 0.12);
+});
+
+test('résurrection : le premier héros tombé de la salle se relève', () => {
+  const run = baseRun(0);
+  run.perks.pretresse.revive = 0.5;
+  const s = createState(run);
+  while (s.phase !== 'fight') step(s, 0.1);
+  // Une seule brute, qui frappe au plus près : le gardien, isolé devant elle.
+  const victim = s.units.find(u => u.kind === 'gardien')!, foe = s.units.find(u => !u.hero)!;
+  s.units = s.units.filter(u => u.hero || u === foe);
+  foe.kind = 'brute';
+  s.stats.brute.damage = 99999;
+  Object.assign(victim, { x: 3, z: 0 });
+  Object.assign(foe, { x: 4, z: 0, timer: 0 });
+  step(s, 0.02);
+  assert.equal(victim.hp, Math.round(s.stats.gardien.hp * 0.5), 'relevé à moitié de sa vie');
+  assert.equal(s.downs, 0);
+  Object.assign(foe, { x: victim.x + 1, z: victim.z, timer: 0 });
+  step(s, 0.02);
+  assert.equal(victim.hp, 0, 'une seule fois par salle');
 });

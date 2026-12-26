@@ -274,6 +274,10 @@
   #screen .map header { border: 0; padding-bottom: 0; }
   #app:has(#screen:not([hidden])) #village { visibility: hidden; }
   #screen.burst, #screen.defeat { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .tag.chest { pointer-events: auto; }
+  #screen .legend { grid-template-columns: auto 1fr auto; }
+  #screen .legend.missing { filter: saturate(0.45) brightness(0.85); }
+  .note { max-width: 420px; text-align: center; font-size: 15px; text-shadow: 0 2px 0 #0008; }
 </style>
 </head>
 <body>

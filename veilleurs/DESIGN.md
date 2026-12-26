@@ -52,6 +52,11 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - Mode Auto : le groupe se bat seul, le joueur peut reprendre la main. Une victoire enchaîne sur le niveau suivant ; une défaite arrête la série.
 - Au repos : de l'or s'accumule, huit heures au maximum.
 
+## Butin légendaire
+
+- Le boss de chaque chapitre livre, à chaque victoire, une pièce légendaire de classe encore manquante (six par chapitre).
+- Chaque pièce porte un passif qui change la façon de jouer le héros, et seul ce héros peut la porter.
+
 ## Direction graphique
 
 - Tout ce qui représente le monde est en 3D, avec les mêmes packs : village, carte, donjons.

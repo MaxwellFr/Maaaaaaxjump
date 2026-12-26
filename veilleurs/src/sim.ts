@@ -19,19 +19,21 @@ export interface Unit {
   stun: number;       // immobilisé
   slow: number;       // ralenti
   meter: number;      // jauge des coups critiques
-  saved: boolean;     // « second souffle » déjà utilisé dans cette salle
+  saved: boolean; raised: boolean;     // « second souffle » déjà utilisé dans cette salle
 }
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt' | 'burst'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 10;
+export const VERSION = 11;
 
 // Effets passifs d'un héros, apportés par ses talents, passives et objets.
 export interface Perks {
   armor: number; thorns: number; regen: number; lifesteal: number; crit: number; splash: number;
   execute: number; echo: number; slow: number; second: number; haste: number;
+  // Passifs des objets légendaires.
+  chain: number; aura: number; surge: number; revive: number; enrage: number;
 }
-export const noPerks = (): Perks => ({ armor: 0, thorns: 0, regen: 0, lifesteal: 0, crit: 0, splash: 0, execute: 0, echo: 0, slow: 0, second: 0, haste: 0 });
+export const noPerks = (): Perks => ({ armor: 0, thorns: 0, regen: 0, lifesteal: 0, crit: 0, splash: 0, execute: 0, echo: 0, slow: 0, second: 0, haste: 0, chain: 0, aura: 0, surge: 0, revive: 0, enrage: 0 });
 
 // Ce qui change d'une expédition à l'autre : le donjon et la force des héros.
 export interface Run {
@@ -104,7 +106,7 @@ export interface State extends Run {
 }
 
 function spawn(s: State, kind: Kind, x: number, z: number, hero = false): Unit {
-  const u: Unit = { id: s.nextId++, kind, hero, x, z, hp: s.stats[kind].hp, timer: 0.5, skill: 0, order: null, facing: 0, acted: 0, stun: 0, slow: 0, meter: 0, saved: false };
+  const u: Unit = { id: s.nextId++, kind, hero, x, z, hp: s.stats[kind].hp, timer: 0.5, skill: 0, order: null, facing: 0, acted: 0, stun: 0, slow: 0, meter: 0, saved: false, raised: false };
   s.units.push(u);
   return u;
 }
@@ -159,7 +161,7 @@ function advance(s: State) {
     h.hp = Math.min(s.stats[h.kind].hp, h.hp + s.stats[h.kind].hp * 0.4);
     h.order = null;
     h.acted = 0;
-    h.saved = false;
+    h.saved = h.raised = false;
     h.x -= SPAN; // les coordonnées sont désormais relatives à la nouvelle salle
     s.from[h.id] = { x: h.x, z: h.z };
   }
@@ -251,6 +253,8 @@ export function useSkill(s: State, kind: HeroKind): boolean {
   if (id === 'lames') {
     for (const f of [...foes].sort((a, b) => a.hp - b.hp).slice(0, 3)) { hurt(s, f, power, hero); glow(f, 0xd9a0ff); }
   }
+  const surge = perks(s, hero)?.surge;
+  if (surge) for (const h of party.filter(alive)) heal(s, h, s.stats[h.kind].hp * surge);
   return true;
 }
 
@@ -277,7 +281,15 @@ function hurt(s: State, u: Unit, amount: number, source?: Unit) {
     if (p?.second && !u.saved) {
       u.saved = true;
       u.hp = Math.round(s.stats[u.kind].hp * p.second);
-    } else if (u.hero) s.downs++;
+    } else if (u.hero) {
+      // Un allié peut relever le premier héros tombé de la salle.
+      const savior = s.units.find(h => h.hero && h !== u && alive(h) && !h.raised && perks(s, h)!.revive);
+      if (savior) {
+        savior.raised = true;
+        u.hp = Math.round(s.stats[u.kind].hp * perks(s, savior)!.revive);
+        s.fx.push({ type: 'burst', x: u.x, z: u.z, color: 0xffe08a });
+      } else s.downs++;
+    }
     else if (source && !u.hero) source.skill = Math.max(0, source.skill - (perks(s, source)?.haste ?? 0));
   }
   if (p?.thorns && source && !source.hero) hurt(s, source, taken * p.thorns, u);
@@ -288,6 +300,8 @@ function strike(s: State, u: Unit, t: Unit) {
   const p = perks(s, u);
   let amount = s.stats[u.kind].damage * (u.hero && s.rally > 0 ? 1.4 : 1);
   if (p) {
+    const aura = s.units.reduce((sum, h) => sum + (h.hero && alive(h) ? s.perks[h.kind as HeroKind].aura : 0), 0);
+    amount *= (1 + aura) * (1 + p.enrage * (1 - u.hp / s.stats[u.kind].hp));
     if (t.hp < s.stats[t.kind].hp * 0.35) amount *= 1 + p.execute;
     u.meter += p.crit;
     if (u.meter >= 1) { u.meter -= 1; amount *= 2; }
@@ -299,6 +313,13 @@ function strike(s: State, u: Unit, t: Unit) {
     for (const o of s.units) if (o !== t && !o.hero && alive(o) && dist(o, t) <= 2) hurt(s, o, amount * p.splash, u);
   }
   if (p.slow) t.slow = p.slow;
+  if (p.chain) {
+    const next = nearest(t, s.units.filter(o => o !== t && !o.hero && alive(o)));
+    if (next) {
+      s.fx.push({ type: 'bolt', x: t.x, z: t.z, tx: next.x, tz: next.z, color: 0xffd23f });
+      hurt(s, next, amount * p.chain, u);
+    }
+  }
 }
 
 function moveTo(s: State, u: Unit, x: number, z: number, dt: number) {

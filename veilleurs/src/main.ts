@@ -113,6 +113,10 @@ const mapActions: MapActions = {
     if (where === 'taverne') ui.showTavern(save, actions);
     if (where === 'quetes') ui.showQuests(save, actions);
   },
+  legends: chapter => {
+    setMode('screen');
+    ui.showLegends(save, chapter, actions);
+  },
   start(chapter, level) {
     ui.hide();
     chain = null;

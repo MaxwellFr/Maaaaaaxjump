@@ -96,7 +96,28 @@ export type Family = 'epee' | 'baton' | 'arbalete';
 export interface Item {
   id: string; name: string; slot: Slot; tier: number; glyph: string; mods: Mods;
   family?: Family; forge?: number; cost?: number;
+  hero?: HeroKind; chapter?: number; power?: string;   // légendaire de classe et nom de son passif
 }
+
+// Une pièce légendaire par classe et par chapitre : le boss de la grande étape en livre une par victoire.
+const legend = (chapter: number, hero: HeroKind, id: string, name: string, slot: Slot, power: string, mods: Mods): Item => ({
+  id, name, slot, tier: 4, glyph: slot === 'arme' ? familyOf(hero) : slot, mods, hero, chapter, power,
+  ...(slot === 'arme' ? { family: familyOf(hero) } : {}),
+});
+const legends = (): Item[] => [
+  legend(0, 'gardien', 'l_gardien1', 'Plastron du Serment', 'torse', 'Bannière', { aura: 0.12, hp: 0.15 }),
+  legend(0, 'pretresse', 'l_pretresse1', 'Larme de l’Aube', 'amulette', 'Résurrection', { revive: 0.5, heal: 0.15 }),
+  legend(0, 'mage', 'l_mage1', 'Diadème de l’Orage', 'casque', 'Éclairs en chaîne', { chain: 0.6, damage: 0.1 }),
+  legend(0, 'rodeuse', 'l_rodeuse1', 'Gants du Vent', 'gants', 'Double carreau', { chain: 0.7, cooldown: -0.08 }),
+  legend(0, 'barbare', 'l_barbare1', 'Ceinture du Colosse', 'ceinture', 'Rage montante', { enrage: 0.9, hp: 0.12 }),
+  legend(0, 'voleuse', 'l_voleuse1', 'Bottes de la Nuit', 'bottes', 'Danse mortelle', { haste: 3, crit: 0.2 }),
+  legend(1, 'gardien', 'l_gardien2', 'Heaume du Dernier Roi', 'casque', 'Cri salvateur', { surge: 0.2, thorns: 0.25 }),
+  legend(1, 'pretresse', 'l_pretresse2', 'Sceptre des Âmes', 'arme', 'Lumière partagée', { echo: 0.6, surge: 0.15, heal: 0.35 }),
+  legend(1, 'mage', 'l_mage2', 'Bâton de Morvath', 'arme', 'Hiver éternel', { slow: 3, splash: 0.5, damage: 0.35 }),
+  legend(1, 'rodeuse', 'l_rodeuse2', 'Arbalète Fantôme', 'arme', 'Sentence', { execute: 1, chain: 0.5, damage: 0.3 }),
+  legend(1, 'barbare', 'l_barbare2', 'Lame du Carnage', 'arme', 'Moisson', { lifesteal: 0.2, splash: 0.5, damage: 0.3 }),
+  legend(1, 'voleuse', 'l_voleuse2', 'Anneau du Spectre', 'anneau', 'Seconde ombre', { second: 0.5, execute: 0.7 }),
+];
 
 // Chaque classe a son type d'arme ; le reste va à tout le monde.
 export const FAMILIES: Record<Family, { label: string; users: HeroKind[] }> = {
@@ -125,6 +146,7 @@ const WEAPON_NAMES: Record<Family, string[]> = {
 };
 
 export const ITEMS: Item[] = [
+  ...legends(),
   ...(Object.keys(FAMILIES) as Family[]).flatMap(family => [0.12, 0.25, 0.4].map((bonus, i): Item => ({
     id: `${family}${i + 1}`, name: WEAPON_NAMES[family][i], slot: 'arme', family, tier: i + 1, glyph: family,
     mods: family === 'baton' ? { damage: bonus, heal: bonus } : { damage: bonus }, forge: i + 1, cost: [60, 160, 340][i],
@@ -139,7 +161,8 @@ export const ITEMS: Item[] = [
 ];
 export const item = (id: string) => ITEMS.find(i => i.id === id)!;
 export const canWear = (hero: HeroKind, id: string) => {
-  const family = item(id).family;
+  const { family, hero: only } = item(id);
+  if (only) return only === hero;
   return !family || FAMILIES[family].users.includes(hero);
 };
 
@@ -167,6 +190,9 @@ const LABELS: Record<keyof Mods, (v: number) => string> = {
   armor: v => `-${pct(v)} de dégâts subis`, thorns: v => `renvoie ${pct(v)} des coups`, regen: v => `régénère ${pct(v)} /s`,
   lifesteal: v => `vole ${pct(v)} en vie`, crit: v => `${pct(v)} de coups doubles`, splash: v => `${pct(v)} aux voisins`,
   execute: v => `+${pct(v)} sur les blessés`, echo: v => `${pct(v)} du soin à un 2e allié`,
+  chain: v => `rebondit sur un 2e ennemi (${pct(v)})`, aura: v => `tout le groupe frappe ${pct(v)} plus fort`,
+  surge: v => `sa compétence soigne le groupe (${pct(v)})`, revive: v => `relève le 1er allié tombé de chaque salle (${pct(v)} de vie)`,
+  enrage: v => `jusqu’à +${pct(v)} de dégâts quand sa vie baisse`,
   slow: v => `ralentit ${+v.toFixed(1)} s`, second: v => `survit avec ${pct(v)} (1 fois par salle)`, haste: v => `-${+v.toFixed(1)} s de recharge par mort`,
 };
 export function describe(mods: Mods): string {
@@ -434,7 +460,15 @@ export function runFor(s: Save, dungeon: number, level = BOSS_LEVEL): Run {
   return run;
 }
 
-export interface Reward { gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
+// Les légendaires d'un chapitre, et le prochain à tomber : d'abord pour le groupe parti.
+export const legendsOf = (chapter: number) => ITEMS.filter(i => i.chapter === chapter);
+export const owns = (s: Save, id: string) => s.items.some(o => o.id === id);
+function nextLegend(s: Save, chapter: number): Item | undefined {
+  const missing = legendsOf(chapter).filter(i => !owns(s, i.id));
+  return [...s.party, ...s.recruited, ...HEROES].map(h => missing.find(i => i.hero === h)).find(Boolean);
+}
+
+export interface Reward { legend: string | null; gold: number; xp: number; item: string | null; heroLevel: number | null; playerLevel: number | null }
 
 // Appliquée à la fin d'une expédition : les salles nettoyées rapportent, même en cas d'échec.
 export function reward(s: Save, dungeon: number, rooms: number, won: boolean, level = BOSS_LEVEL, stars = 1, now = 0): Reward {
@@ -457,8 +491,11 @@ export function reward(s: Save, dungeon: number, rooms: number, won: boolean, le
     found = d.unique;
     addItem(s, found);
   }
+  // Chaque victoire sur le boss livre un légendaire de classe encore manquant.
+  const drop = won && level === BOSS_LEVEL ? nextLegend(s, dungeon) : undefined;
+  if (drop) addItem(s, drop.id);
   return {
-    gold, xp, item: found,
+    legend: drop?.id ?? null, gold, xp, item: found,
     heroLevel: heroLevel(s) > before.hero ? heroLevel(s) : null,
     playerLevel: playerLevel(s) > before.player ? playerLevel(s) : null,
   };

@@ -7,6 +7,7 @@ import * as P from './progress.ts';
 export interface MapActions {
   start(chapter: number, level: number): void;
   go(where: 'heros' | 'forge' | 'taverne' | 'village' | 'quetes'): void;
+  legends(chapter: number): void;
   changed(): void;
 }
 
@@ -34,14 +35,15 @@ export function showMap(save: P.Save, actions: MapActions, now = Date.now()) {
   const chapter = shown ?? next.chapter;
   const current = chosen ?? (chapter === next.chapter ? next.level : 0);
   const open = P.levelUnlocked(save, chapter, current);
-  const d = DUNGEONS[chapter], won = save.cleared.includes(chapter), loot = P.item(d.unique);
+  const d = DUNGEONS[chapter], won = save.cleared.includes(chapter);
+  const pool = P.legendsOf(chapter), found = pool.filter(i => P.owns(save, i.id)).length;
   world?.build({ chapter, current, chest: won, party: save.party, unlocked: LEVELS.map((_, l) => P.levelUnlocked(save, chapter, l)) });
 
   const tags = LEVELS.map((_, level) => {
     const can = P.levelUnlocked(save, chapter, level);
     return `<button class="tag ${level === current ? 'on' : ''}" data-spot="${level}" data-level="${level}" ${can ? '' : 'disabled'} aria-label="Niveau ${level + 1}">
       <b>${can ? level + 1 : svg('lock')}</b>${can ? `<span>${stars(P.starsOf(save, chapter, level))}</span>` : ''}</button>`;
-  }).join('') + `<div class="tag chest" data-spot="${LEVELS.length}">${tile(loot.glyph, RARITY[3])}<small>${won ? 'Obtenu' : loot.name}</small></div>`;
+  }).join('') + `<button class="tag chest" data-spot="${LEVELS.length}" data-loot="1">${tile('couronne', RARITY[3])}<small>Légendaires ${found}/${pool.length}</small></button>`;
 
   const gold = P.idleGold(save, now);
   const nav = (id: string, glyph: string, label: string, locked: boolean, news: boolean) =>
@@ -74,6 +76,7 @@ export function showMap(save: P.Save, actions: MapActions, now = Date.now()) {
     const { dataset } = el;
     if (dataset.level !== undefined) chosen = Number(dataset.level);
     if (dataset.chapter !== undefined) { shown = Number(dataset.chapter); chosen = null; }
+    if (dataset.loot) return actions.legends(chapter);
     if (dataset.go) return actions.go(dataset.go as Parameters<MapActions['go']>[0]);
     if (dataset.fight) return actions.start(chapter, current);
     if (dataset.idle) { P.collectIdle(save, Date.now()); actions.changed(); }

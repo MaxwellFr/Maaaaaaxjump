@@ -82,6 +82,7 @@ function equipmentTab(save: P.Save) {
     const cost = P.enhanceCost(shown);
     card = `<div class="head">${itemTile(shown, '')}<div><b style="color:${colorOf(shown.id)}">${it.name}</b>
         <small>${shown.by && !mine ? `porté par ${short[shown.by]}` : P.SLOTS[it.slot]}</small></div></div>
+      ${it.power ? `<p class="gold">✦ ${it.power}</p>` : ''}
       <p>${P.describe(P.itemMods(shown.id, shown.plus))}</p>
       ${max ? '' : `<p class="next">+${shown.plus + 1} : ${P.describe(P.itemMods(shown.id, shown.plus + 1))}</p>`}
       ${action(mine ? 'Retirer' : 'Équiper', `data-equip="${shown.uid}"`)}
@@ -274,10 +275,26 @@ export function showQuests(save: P.Save, actions: Actions) {
   });
 }
 
+// Les légendaires d'un chapitre : ce qu'on a déjà et ce qu'il reste à arracher au boss.
+export function showLegends(save: P.Save, chapter: number, actions: Actions) {
+  const rows = P.legendsOf(chapter).map(it => {
+    const has = P.owns(save, it.id);
+    return `<article class="quest legend ${has ? '' : 'missing'}">${tile(it.glyph, RARITY[3])}
+      <div><b>${it.name}</b><small>${short[it.hero!]} · ${P.SLOTS[it.slot]} · ✦ ${it.power}</small><small>${P.describe(it.mods)}</small></div>
+      <span class="ok">${has ? 'Obtenu ✓' : 'À trouver'}</span></article>`;
+  }).join('');
+  open(`Butin du chapitre ${chapter + 1}`, `<p class="dim">Chaque victoire contre le boss (niveau 5) livre un légendaire manquant.</p>${rows}`, actions, () => {});
+}
+
 // Le butin se découvre un lot à la fois ; « Tout obtenir » saute au récapitulatif.
 export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions, chain?: { label: string; now(): void }) {
   const loot = [
-    r.item ? { title: P.item(r.item).name, art: tile(P.item(r.item).glyph, colorOf(r.item), '', '', 'huge', 'Légende'), value: 'Nouvel objet' } : null,
+    ...[r.item, r.legend].map(id => {
+      if (!id) return null;
+      const it = P.item(id);
+      return { title: it.name, art: tile(it.glyph, colorOf(id), '', '', 'huge', 'Légende'),
+        value: it.power ? `✦ ${it.power}` : 'Nouvel objet', note: it.hero ? `${short[it.hero]} · ${P.describe(it.mods)}` : P.describe(it.mods) };
+    }),
     r.gold ? { title: 'Pièces d’or', art: tile('piece', '#d9981c', '', '', 'huge round'), value: `+${r.gold}` } : null,
     r.xp ? { title: 'Expérience des héros', art: tile('etoile', '#3f9a3a', '', '', 'huge'), value: `+${r.xp} XP` } : null,
     r.heroLevel ? { title: 'Niveau supérieur !', art: tile('niveau', '#3a7bd5', '', '', 'huge round'), value: `Niveau ${r.heroLevel}` } : null,
@@ -301,7 +318,7 @@ export function showReward(won: boolean, total: number, rooms: number, stars: nu
     screen.hidden = false;
     screen.dataset.title = 'butin';
     screen.classList.add('burst');
-    screen.innerHTML = `<div class="reveal">${step === 0 ? starRow : ''}<h2>${l.title}</h2>${l.art}<p class="value">${l.value}</p>
+    screen.innerHTML = `<div class="reveal">${step === 0 ? starRow : ''}<h2>${l.title}</h2>${l.art}<p class="value">${l.value}</p>${'note' in l ? `<p class="note">${l.note}</p>` : ''}
       <button class="act green all">Tout obtenir</button><span class="hint">Touche pour continuer</span>
       <span class="left">Lots restants : <b>${loot.length - step - 1}</b></span></div>`;
     screen.onclick = e => {
