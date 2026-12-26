@@ -1,0 +1,30 @@
+# Les Veilleurs de Cendreval : conception
+
+## Boucle de jeu
+Village → choisir un donjon → combats salle par salle → récompenses → améliorer héros et village → donjon suivant.
+
+## Les systèmes voulus
+| Système | Rôle |
+|---|---|
+| Niveau du joueur | débloque donjons et bâtiments |
+| Niveau des héros | gagné en combattant, donne des points de talent |
+| Arbre de talents | un par héros, des choix qui changent sa façon de jouer |
+| Équipement | trouvé en donjon ou fabriqué, porté par les héros |
+| Village | bâtiments à débloquer puis améliorer |
+| Donjons | plusieurs, chacun avec son ambiance (`src/themes.ts`) et son boss |
+
+## Propositions à valider (pas encore décidées)
+- Bâtiments : forge (équipement), autel (talents), taverne (nouveaux héros), marché.
+- Village : une vue 3D fixe où l'on touche les bâtiments, sans y déplacer les héros.
+- Monnaies : or et matériaux seulement, au début.
+
+## Ordre de construction proposé
+1. **Boucle complète en petit** : sauvegarde, carte avec 2 donjons, or et expérience, niveaux des héros,
+   quelques talents, village avec la forge, quelques objets.
+2. **Profondeur** : arbres de talents complets, raretés d'équipement, autres bâtiments.
+3. **Contenu** : nouveaux donjons, ennemis, boss et héros.
+4. **Finitions** : son, tutoriel, équilibrage, mise en ligne.
+
+## Règles techniques
+- Héros, ennemis, talents, objets, bâtiments et donjons sont des données, pas du code : on ajoute du contenu sans toucher aux règles.
+- La sauvegarde porte un numéro de version et se convertit à chaque changement : une mise à jour n'efface pas la progression.
