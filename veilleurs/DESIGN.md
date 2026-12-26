@@ -28,3 +28,7 @@ Village → choisir un donjon → combats salle par salle → récompenses → a
 ## Règles techniques
 - Héros, ennemis, talents, objets, bâtiments et donjons sont des données, pas du code : on ajoute du contenu sans toucher aux règles.
 - La sauvegarde porte un numéro de version et se convertit à chaque changement : une mise à jour n'efface pas la progression.
+
+## Règle d'équipement
+
+Chaque classe a son type d'arme : épées pour le gardien, le barbare et la voleuse ; bâtons pour le mage et la prêtresse ; arbalète pour la rôdeuse. Les armures vont à tous.

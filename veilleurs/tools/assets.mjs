@@ -32,6 +32,8 @@ const hero = ['Idle', 'Running_A', 'Death_A', 'Cheer', 'Spellcast_Raise'];
 await make('Knight.glb', 'chevalier', { clips: [...hero, '1H_Melee_Attack_Slice_Diagonal'], drop: /Offhand|2H_|Rectangle|Round|Spike/ });
 await make('Mage.glb', 'mage', { clips: [...hero, 'Spellcast_Shoot'], drop: /Spellbook_open/ });
 await make('Rogue_Hooded.glb', 'rodeuse', { clips: [...hero, '2H_Ranged_Shoot'], drop: /Knife|Throwable|1H_/ });
+await make('Barbarian.glb', 'barbare', { clips: [...hero, '2H_Melee_Attack_Chop', '2H_Melee_Attack_Spin'], drop: /Offhand|1H_|Round|Mug/ });
+await make('Rogue.glb', 'voleuse', { clips: [...hero, 'Dualwield_Melee_Attack_Stab'], drop: /Crossbow|Throwable/ });
 
 const foe = ['Idle', 'Running_A', 'Death_C_Skeletons', 'Spawn_Ground_Skeletons', '1H_Melee_Attack_Chop'];
 await make('Skeleton_Minion.glb', 'squelette', { clips: foe });

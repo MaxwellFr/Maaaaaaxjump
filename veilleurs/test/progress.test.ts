@@ -61,16 +61,64 @@ test('talents : un point par niveau, avec prérequis', () => {
 test('forge et équipement', () => {
   const save = P.newSave();
   save.gold = 1000; save.xp = 500;
-  assert.equal(P.craft(save, 'arme2'), false, 'forge trop petite');
-  assert.equal(P.craft(save, 'arme1'), true);
+  assert.equal(P.craft(save, 'epee2'), false, 'forge trop petite');
+  assert.equal(P.craft(save, 'epee1'), true);
   assert.equal(P.upgradeForge(save), true);
-  assert.equal(P.craft(save, 'arme2'), true);
+  assert.equal(P.craft(save, 'epee2'), true);
   const [a, b] = save.items;
-  P.equip(save, 'mage', a.uid);
-  P.equip(save, 'mage', b.uid);
-  assert.deepEqual([a.by, b.by], [null, 'mage']);
-  P.equip(save, 'rodeuse', b.uid);
-  assert.equal(b.by, 'rodeuse');
+  P.equip(save, 'gardien', a.uid);
+  P.equip(save, 'gardien', b.uid);
+  assert.deepEqual([a.by, b.by], [null, 'gardien']);
+  P.equip(save, 'voleuse', b.uid);
+  assert.equal(b.by, 'voleuse');
+});
+
+test('taverne : recruter puis composer le groupe de quatre', () => {
+  const save = P.newSave();
+  assert.equal(P.recruit(save, 'barbare'), false);
+  save.gold = 300; save.xp = 60;
+  assert.equal(P.recruit(save, 'barbare'), true);
+  P.toggleParty(save, 'barbare');
+  assert.equal(save.party.includes('barbare'), false, 'groupe complet');
+  P.toggleParty(save, 'mage');
+  P.toggleParty(save, 'barbare');
+  assert.deepEqual(save.party, ['gardien', 'pretresse', 'rodeuse', 'barbare']);
+  const s = createState(P.runFor(save, 0));
+  assert.deepEqual(s.units.filter(u => u.hero).map(u => u.kind), save.party);
+  while (s.phase !== 'fight') step(s, 1 / 60);
+  assert.equal(useSkill(s, 'barbare'), false, 'aucun ennemi à portée');
+  assert.equal(useSkill(s, 'mage'), false, 'absent du groupe');
+});
+
+test('un groupe avec les recrues peut gagner le premier donjon', () => {
+  const save = P.newSave();
+  save.recruited.push('barbare', 'voleuse');
+  save.party = ['gardien', 'pretresse', 'barbare', 'voleuse'];
+  save.xp = 60;
+  const s = createState(P.runFor(save, 0));
+  for (let i = 0; i < 60 * 600 && s.status === 'playing'; i++) {
+    if (i % 30 === 0) { bot(s); useSkill(s, 'barbare'); useSkill(s, 'voleuse'); }
+    step(s, 1 / 60);
+  }
+  assert.equal(s.status, 'won');
+});
+
+test('chaque classe n’utilise que son type d’arme', () => {
+  const save = P.newSave();
+  save.items.push({ uid: 1, id: 'epee1', by: null }, { uid: 2, id: 'baton1', by: null });
+  P.equip(save, 'rodeuse', 1);
+  P.equip(save, 'mage', 1);
+  assert.equal(save.items[0].by, null);
+  P.equip(save, 'mage', 2);
+  assert.equal(save.items[1].by, 'mage');
+  P.equip(save, 'voleuse', 1);
+  assert.equal(save.items[0].by, 'voleuse');
+});
+
+test('les anciennes armes prennent le type de leur porteur', () => {
+  const old = { v: 1, items: [{ uid: 1, id: 'arme2', by: 'mage' }, { uid: 2, id: 'arme1', by: null }, { uid: 3, id: 'croc', by: 'rodeuse' }] };
+  const save = P.parseSave(JSON.stringify(old));
+  assert.deepEqual(save.items.map(i => [i.id, i.by]), [['baton2', 'mage'], ['epee1', null], ['croc', null]]);
 });
 
 test('une sauvegarde incomplète ou abîmée se relit', () => {
@@ -88,9 +136,9 @@ test('équilibre : le premier donjon se gagne en jouant, le second demande de pr
   assert.equal(play(fresh, 1).status, 'lost');
   const strong = P.newSave();
   strong.xp = 520;
-  strong.talents = { gardien: ['rempart', 'riposte', 'defi'], pretresse: ['grace', 'aube', 'ferveur'], mage: ['brasier', 'meteores', 'celerite'], rodeuse: ['oeil', 'cadence', 'empennage'] };
+  strong.talents = { ...strong.talents, gardien: ['rempart', 'riposte', 'defi'], pretresse: ['grace', 'aube', 'ferveur'], mage: ['brasier', 'meteores', 'celerite'], rodeuse: ['oeil', 'cadence', 'empennage'] };
   P.HEROES.forEach((h, i) => {
-    strong.items.push({ uid: i * 2 + 1, id: 'arme2', by: h }, { uid: i * 2 + 2, id: 'armure2', by: h });
+    strong.items.push({ uid: i * 2 + 1, id: `${P.familyOf(h)}2`, by: h }, { uid: i * 2 + 2, id: 'armure2', by: h });
   });
   assert.equal(play(strong, 1).status, 'won');
 });

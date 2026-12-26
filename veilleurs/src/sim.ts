@@ -1,4 +1,4 @@
-import { ARENA, DUNGEONS, POWER, SKILLS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
+import { ARENA, DEFAULT_PARTY, DUNGEONS, POWER, SKILLS, SLAM, SPAN, STATS, TRAVEL, isBoss } from './config.ts';
 import type { HeroKind, Kind, Stats } from './config.ts';
 
 export type Order = { type: 'move'; x: number; z: number } | { type: 'target'; id: number } | null;
@@ -19,16 +19,17 @@ export interface Unit {
 
 export interface Fx { type: 'hit' | 'heal' | 'slam' | 'fire' | 'bolt'; x: number; z: number; tx?: number; tz?: number; color?: number; amount?: number }
 
-export const VERSION = 7;
+export const VERSION = 8;
 
 // Ce qui change d'une expédition à l'autre : le donjon et la force des héros.
 export interface Run {
   dungeon: number;
+  party: HeroKind[];
   stats: Record<Kind, Stats>;
   power: Record<HeroKind, { skill: number; cooldown: number }>;
 }
 
-export function baseRun(dungeon = 0): Run {
+export function baseRun(dungeon = 0, party: HeroKind[] = DEFAULT_PARTY): Run {
   const d = DUNGEONS[dungeon];
   const stats = structuredClone(STATS);
   for (const kind of ['squelette', 'brute', 'dragon', 'liche'] as const) {
@@ -38,14 +39,22 @@ export function baseRun(dungeon = 0): Run {
   const power = Object.fromEntries(
     (Object.keys(SKILLS) as HeroKind[]).map(k => [k, { skill: POWER[k], cooldown: SKILLS[k].cooldown }]),
   ) as Run['power'];
-  return { dungeon, stats, power };
+  return { dungeon, party: [...party], stats, power };
 }
 
 // fight : combat ; travel : le groupe marche vers la salle suivante.
 export type Phase = 'fight' | 'travel';
 
-// Place de chaque héros à l'entrée d'une salle.
-const PARTY: [HeroKind, number, number][] = [['gardien', -3, 0], ['pretresse', -6, 1.4], ['mage', -6, -1.4], ['rodeuse', -5, 3]]; // change quand l’état sauvegardé devient incompatible
+// Places à l'entrée d'une salle : le corps à corps devant, les tireurs derrière.
+const FRONT = [[-3, 0], [-3.4, -2.2], [-3.4, 2.2], [-2.6, 1.1]];
+const BACK = [[-6, 1.4], [-6, -1.4], [-5, 3], [-5, -3]];
+function places(s: State): [HeroKind, number, number][] {
+  let front = 0, back = 0;
+  return s.party.map(kind => {
+    const [x, z] = s.stats[kind].range > 1 ? BACK[back++] : FRONT[front++];
+    return [kind, x, z];
+  });
+} // change quand l’état sauvegardé devient incompatible
 
 export interface State extends Run {
   v: number;
@@ -93,7 +102,7 @@ export function progress(s: State): number {
 export const cameraShift = (s: State) => -s.pan * (1 - progress(s));
 
 function place(s: State, p: number) {
-  for (const [kind, x, z] of PARTY) {
+  for (const [kind, x, z] of places(s)) {
     const h = s.units.find(u => u.kind === kind)!;
     const a = s.from[h.id];
     h.x = a.x + (x - a.x) * p;
@@ -126,7 +135,7 @@ function advance(s: State) {
 
 export function createState(run: Run = baseRun()): State {
   const s: State = { ...run, v: VERSION, units: [], wave: 0, nextId: 1, phase: 'travel', travel: 0, pan: 0, from: {}, taunt: 0, slamTimer: SLAM.every, slam: null, status: 'playing', fx: [] };
-  for (const [kind, x, z] of PARTY) spawn(s, kind, x, z, true);
+  for (const [kind, x, z] of places(s)) spawn(s, kind, x, z, true);
   spawnWave(s);
   // Le groupe entre dans la première salle par la gauche.
   for (const h of s.units.filter(u => u.hero)) s.from[h.id] = { x: h.x - 10, z: h.z };
@@ -154,7 +163,9 @@ export function useSkill(s: State, kind: HeroKind): boolean {
   if (!hero || hero.skill > 0 || s.status !== 'playing' || s.phase !== 'fight') return false;
   const foes = s.units.filter(u => !u.hero && alive(u));
   // Ne pas gaspiller un sort offensif quand il n’y a personne.
-  if ((kind === 'mage' || kind === 'rodeuse') && !foes.length) return false;
+  if (kind !== 'gardien' && kind !== 'pretresse' && !foes.length) return false;
+  const near = foes.filter(f => dist(hero, f) <= 2.8 + s.stats[f.kind].radius);
+  if (kind === 'barbare' && !near.length) return false;
   hero.skill = s.power[kind].cooldown;
   hero.acted = 0.25;
   if (kind === 'gardien') s.taunt = s.power[kind].skill;
@@ -165,6 +176,20 @@ export function useSkill(s: State, kind: HeroKind): boolean {
     const chosen = o?.type === 'target' ? foes.find(f => f.id === o.id) : undefined;
     const target = chosen ?? foes.reduce((a, b) => (b.hp > a.hp ? b : a));
     s.fx.push({ type: 'bolt', x: hero.x, z: hero.z, tx: target.x, tz: target.z, color: 0xff8a2a });
+    hurt(s, target, s.power[kind].skill);
+  }
+  if (kind === 'barbare') {
+    for (const f of near) hurt(s, f, s.power[kind].skill);
+    s.fx.push({ type: 'fire', x: hero.x, z: hero.z });
+  }
+  if (kind === 'voleuse') {
+    const o = hero.order;
+    const chosen = o?.type === 'target' ? foes.find(f => f.id === o.id) : undefined;
+    const target = chosen ?? foes.reduce((a, b) => (b.hp < a.hp ? b : a));
+    // Elle surgit au contact de sa proie.
+    hero.x = clamp(target.x - s.stats[target.kind].radius - 0.5, ARENA.x);
+    hero.z = target.z;
+    hero.order = { type: 'target', id: target.id };
     hurt(s, target, s.power[kind].skill);
   }
   return true;

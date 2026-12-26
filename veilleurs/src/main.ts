@@ -10,6 +10,7 @@ import { loadModels } from './models.ts';
 import { ICONS } from './icons.ts';
 import * as P from './progress.ts';
 import * as ui from './ui.ts';
+import { createPreview } from './preview.ts';
 
 declare global {
   interface Window {
@@ -21,9 +22,9 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 const stage = $('stage');
 let view: ReturnType<typeof createView>;
 let village: ReturnType<typeof createVillage>;
+let preview: ReturnType<typeof createPreview>;
 const line = $<SVGLineElement>('line');
 const bars = new Map<number, HTMLElement>();
-const skills = Object.keys(SKILLS) as HeroKind[];
 
 // --- Sauvegarde : dans le navigateur de cet appareil.
 const KEY = 'cendreval.save';
@@ -81,6 +82,7 @@ const actions: ui.Actions = {
     view.reset();
     state = createState(P.runFor(save, dungeon));
     selected = null;
+    skillBar();
     setMode('play');
   },
 };
@@ -107,12 +109,13 @@ function showPause() {
 const LABELS: Record<Building, string> = { donjons: 'Donjons', heros: 'Héros', forge: 'Forge', taverne: 'Taverne', autel: 'Autel' };
 function openBuilding(b: Building) {
   if (mode !== 'village') return;
-  if (b === 'taverne' || b === 'autel') return;
+  if (b === 'autel') return;
   if (b === 'forge' && P.playerLevel(save) < P.UNLOCK.forge) return;
   setMode('screen');
   if (b === 'donjons') ui.showMap(save, actions);
   if (b === 'heros') ui.showHeroes(save, actions);
   if (b === 'forge') ui.showForge(save, actions);
+  if (b === 'taverne') ui.showTavern(save, actions);
 }
 for (const b of Object.keys(LABELS) as Building[]) {
   const label = document.createElement('button');
@@ -130,9 +133,9 @@ function villageHud() {
     const p = village.anchor(b);
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
-    const soon = b === 'taverne' || b === 'autel';
+    const soon = b === 'autel';
     const locked = b === 'forge' && level < P.UNLOCK.forge;
-    const news = b === 'heros' && P.HEROES.some(h => P.freePoints(save, h) > 0);
+    const news = (b === 'heros' && save.recruited.some(h => P.freePoints(save, h) > 0)) || (b === 'taverne' && P.HEROES.some(h => P.canRecruit(save, h)));
     el.className = soon || locked ? 'locked' : news ? 'news' : '';
     const text = soon ? `${LABELS[b]} · bientôt` : locked ? `${LABELS[b]} · niveau ${P.UNLOCK.forge}` : LABELS[b];
     if (el.textContent !== text) el.textContent = text;
@@ -189,7 +192,6 @@ $('go').addEventListener('click', () => { if (mode === 'pause') setMode('play');
 $('pause').addEventListener('click', () => { if (mode === 'play') showPause(); });
 $('quit').addEventListener('click', () => { if (mode === 'pause') finish(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') showPause(); });
-for (const kind of skills) $(`skill-${kind}`).addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
 
 // Effacer la progression : deux touchers pour éviter un accident.
 let armed = 0;
@@ -214,14 +216,23 @@ if (document.fullscreenEnabled) {
     change.catch(() => ($('full').hidden = true));
   });
 }
-for (const kind of skills) {
-  const b = $(`skill-${kind}`);
-  b.style.setProperty('--hero', ICONS[kind].color);
-  b.setAttribute('aria-label', SKILLS[kind].label);
-  b.innerHTML = `${ICONS[kind].art}<span></span>`;
-  const itemEl = document.createElement('li');
-  itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
-  $('legend').appendChild(itemEl);
+// Les boutons et la légende suivent la composition du groupe.
+function skillBar() {
+  $('left').textContent = '';
+  $('right').textContent = '';
+  $('legend').textContent = '';
+  state.party.forEach((kind, i) => {
+    const b = document.createElement('button');
+    b.id = `skill-${kind}`;
+    b.style.setProperty('--hero', ICONS[kind].color);
+    b.setAttribute('aria-label', SKILLS[kind].label);
+    b.innerHTML = `${ICONS[kind].art}<span></span>`;
+    b.addEventListener('click', () => { if (mode === 'play') useSkill(state, kind); });
+    $(i < 2 ? 'left' : 'right').appendChild(b);
+    const itemEl = document.createElement('li');
+    itemEl.innerHTML = `<i style="--hero:${ICONS[kind].color}">${ICONS[kind].art}</i><em><b>${SKILLS[kind].label}</b> : ${ICONS[kind].help}</em>`;
+    $('legend').appendChild(itemEl);
+  });
 }
 
 function hud() {
@@ -243,7 +254,7 @@ function hud() {
   }
   for (const [id, bar] of bars) if (!seen.has(id)) { bar.remove(); bars.delete(id); }
 
-  for (const kind of skills) {
+  for (const kind of state.party) {
     const hero = state.units.find(u => u.kind === kind)!;
     const b = $<HTMLButtonElement>(`skill-${kind}`);
     b.disabled = hero.hp <= 0 || hero.skill > 0 || state.phase !== 'fight';
@@ -305,6 +316,7 @@ function frame(now: number) {
   } else {
     village.render();
     villageHud();
+    preview.animate(dt);
   }
   requestAnimationFrame(frame);
 }
@@ -327,6 +339,8 @@ async function boot(saved: unknown) {
     const models = await loadModels();
     view = createView($('scene'), renderer, models);
     village = createVillage($('scene'), renderer, models);
+    preview = createPreview(models);
+    ui.usePreview(preview);
   } catch (error) {
     console.error(error);
     $('text').textContent = 'Le jeu n’a pas pu démarrer sur cet appareil. Recharge la page pour réessayer.';
@@ -336,7 +350,7 @@ async function boot(saved: unknown) {
   layout();
   const old = saved as Snapshot | undefined;
   if (old?.save) save = P.parseSave(JSON.stringify(old.save));
-  if (old?.run?.v === VERSION) { state = old.run; showPause(); } else goVillage();
+  if (old?.run?.v === VERSION) { state = old.run; skillBar(); showPause(); } else goVillage();
   requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => ({ save, run: mode === 'play' || mode === 'pause' ? state : undefined }));

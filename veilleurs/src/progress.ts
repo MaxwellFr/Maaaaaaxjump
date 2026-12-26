@@ -1,10 +1,24 @@
 // Progression : sauvegarde, niveaux, talents, équipement, forge. Aucun affichage ici.
-import { DUNGEONS, ROOM_COUNT } from './config.ts';
+import { DEFAULT_PARTY, DUNGEONS, PARTY_SIZE, ROOM_COUNT } from './config.ts';
 import type { HeroKind } from './config.ts';
 import { baseRun } from './sim.ts';
 import type { Run } from './sim.ts';
 
-export const HEROES: HeroKind[] = ['gardien', 'pretresse', 'mage', 'rodeuse'];
+export const HEROES: HeroKind[] = [...DEFAULT_PARTY, 'barbare', 'voleuse'];
+
+// Recrues de la taverne.
+export const RECRUITS: Partial<Record<HeroKind, { gold: number; level: number }>> = {
+  barbare: { gold: 200, level: 2 },
+  voleuse: { gold: 350, level: 3 },
+};
+export const ROLES: Record<HeroKind, string> = {
+  gardien: 'Encaisse les coups et protège le groupe.',
+  pretresse: 'Soigne les alliés vers qui tu la glisses.',
+  mage: 'Fragile, mais frappe tous les ennemis.',
+  rodeuse: 'Tire de très loin sur les cibles solides.',
+  barbare: 'Frappe lourdement tout ce qui l’entoure.',
+  voleuse: 'Bondit sur une proie et l’achève.',
+};
 
 // Multiplicateurs ou ajouts apportés par un talent ou un objet.
 export interface Mods {
@@ -35,23 +49,63 @@ export const TALENTS: Record<HeroKind, Talent[]> = {
     { id: 'cadence', name: 'Cadence', text: 'Tire 20 % plus vite', mods: { cooldown: -0.2 } },
     { id: 'empennage', name: 'Flèche lourde', text: 'Tir perçant : +60 dégâts', mods: { skill: 60 }, needs: 'oeil' },
   ],
+  barbare: [
+    { id: 'cuir', name: 'Cuir épais', text: '+25 % de vie', mods: { hp: 0.25 } },
+    { id: 'rage', name: 'Rage', text: '+25 % de dégâts', mods: { damage: 0.25 } },
+    { id: 'tempete', name: 'Tempête', text: 'Tourbillon : +50 dégâts', mods: { skill: 50 }, needs: 'rage' },
+  ],
+  voleuse: [
+    { id: 'vivacite', name: 'Vivacité', text: 'Frappe 20 % plus vite', mods: { cooldown: -0.2 } },
+    { id: 'poison', name: 'Poison', text: '+30 % de dégâts', mods: { damage: 0.3 } },
+    { id: 'traque', name: 'Traque', text: 'Frappe de l’ombre : +80 dégâts', mods: { skill: 80 }, needs: 'poison' },
+  ],
 };
 
 export type Slot = 'arme' | 'armure';
-export interface Item { id: string; name: string; slot: Slot; text: string; mods: Mods; forge?: number; cost?: number }
+export type Family = 'epee' | 'baton' | 'arbalete';
+export interface Item { id: string; name: string; slot: Slot; text: string; mods: Mods; family?: Family; forge?: number; cost?: number }
+
+// Chaque classe a son type d'arme ; les armures vont à tout le monde.
+export const FAMILIES: Record<Family, { label: string; users: HeroKind[] }> = {
+  epee:     { label: 'Épées', users: ['gardien', 'barbare', 'voleuse'] },
+  baton:    { label: 'Bâtons', users: ['pretresse', 'mage'] },
+  arbalete: { label: 'Arbalètes', users: ['rodeuse'] },
+};
+export const familyOf = (hero: HeroKind) => (Object.keys(FAMILIES) as Family[]).find(f => FAMILIES[f].users.includes(hero))!;
+
+const TIERS = [
+  { bonus: 0.12, forge: 1, cost: 60, names: ['Épée en fer', 'Bâton de chêne', 'Arbalète de chasse'] },
+  { bonus: 0.25, forge: 2, cost: 160, names: ['Épée en acier', 'Bâton de cristal', 'Arbalète renforcée'] },
+  { bonus: 0.4, forge: 3, cost: 340, names: ['Épée runique', 'Bâton runique', 'Arbalète runique'] },
+];
+const WEAPONS: Item[] = TIERS.flatMap((t, i) => (Object.keys(FAMILIES) as Family[]).map((family, f): Item => ({
+  id: `${family}${i + 1}`, name: t.names[f], slot: 'arme', family,
+  text: `+${Math.round(t.bonus * 100)} % ${family === 'baton' ? 'dégâts et soins' : 'dégâts'}`,
+  mods: { damage: t.bonus, heal: t.bonus }, forge: t.forge, cost: t.cost,
+})));
 
 export const ITEMS: Item[] = [
-  { id: 'arme1', name: 'Arme en fer', slot: 'arme', text: '+12 % dégâts et soins', mods: { damage: 0.12, heal: 0.12 }, forge: 1, cost: 60 },
+  ...WEAPONS,
   { id: 'armure1', name: 'Armure de cuir', slot: 'armure', text: '+15 % de vie', mods: { hp: 0.15 }, forge: 1, cost: 50 },
-  { id: 'arme2', name: 'Arme en acier', slot: 'arme', text: '+25 % dégâts et soins', mods: { damage: 0.25, heal: 0.25 }, forge: 2, cost: 160 },
   { id: 'armure2', name: 'Cotte de mailles', slot: 'armure', text: '+30 % de vie', mods: { hp: 0.3 }, forge: 2, cost: 140 },
-  { id: 'arme3', name: 'Arme runique', slot: 'arme', text: '+40 % dégâts et soins', mods: { damage: 0.4, heal: 0.4 }, forge: 3, cost: 340 },
   { id: 'armure3', name: 'Harnois de plates', slot: 'armure', text: '+50 % de vie', mods: { hp: 0.5 }, forge: 3, cost: 300 },
   // Trouvés seulement en donjon.
-  { id: 'croc', name: 'Croc de Vharn', slot: 'arme', text: '+30 % dégâts et soins, +10 % de vie', mods: { damage: 0.3, heal: 0.3, hp: 0.1 } },
+  { id: 'croc', name: 'Croc de Vharn', slot: 'arme', family: 'epee', text: '+30 % dégâts, +10 % de vie', mods: { damage: 0.3, hp: 0.1 } },
   { id: 'couronne', name: 'Couronne de Morvath', slot: 'armure', text: '+35 % de vie, compétence 20 % plus rapide', mods: { hp: 0.35, skillCooldown: -0.2 } },
 ];
 export const item = (id: string) => ITEMS.find(i => i.id === id)!;
+export const canWear = (hero: HeroKind, id: string) => {
+  const family = item(id).family;
+  return !family || FAMILIES[family].users.includes(hero);
+};
+
+// Les anciennes armes « génériques » prennent le type de leur porteur.
+function upgradeItem(o: Owned): Owned {
+  const old = /^arme(\d)$/.exec(o.id);
+  const next = old ? { ...o, id: `${familyOf(o.by ?? 'gardien')}${old[1]}` } : o;
+  if (!ITEMS.some(i => i.id === next.id)) return next;
+  return next.by && !canWear(next.by, next.id) ? { ...next, by: null } : next;
+}
 
 export const HERO_LEVELS = [0, 60, 160, 320, 520];       // expérience requise par niveau
 export const PLAYER_LEVELS = [0, 40, 180, 420];
@@ -67,10 +121,13 @@ export interface Save {
   items: Owned[];
   forge: number;
   cleared: number[];                            // donjons terminés au moins une fois
+  recruited: HeroKind[];
+  party: HeroKind[];                            // ceux qui partent en expédition
 }
 
 export const newSave = (): Save => ({
-  v: 1, gold: 0, xp: 0, talents: { gardien: [], pretresse: [], mage: [], rodeuse: [] }, items: [], forge: 1, cleared: [],
+  v: 1, gold: 0, xp: 0, talents: { gardien: [], pretresse: [], mage: [], rodeuse: [], barbare: [], voleuse: [] }, items: [], forge: 1, cleared: [],
+  recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
 });
 
 // Relit une sauvegarde, même ancienne ou incomplète : rien de connu n'est perdu.
@@ -79,10 +136,12 @@ export function parseSave(text: string | null): Save {
   if (!text) return fresh;
   try {
     const old = JSON.parse(text) as Partial<Save>;
+    const recruited = [...new Set([...DEFAULT_PARTY, ...(old.recruited ?? [])])].filter(h => HEROES.includes(h));
+    const party = (old.party ?? []).filter(h => recruited.includes(h)).slice(0, PARTY_SIZE);
     return {
-      ...fresh, ...old, v: 1,
+      ...fresh, ...old, v: 1, recruited, party: party.length ? party : fresh.party,
       talents: { ...fresh.talents, ...old.talents },
-      items: (old.items ?? []).filter(o => ITEMS.some(i => i.id === o.id)),
+      items: (old.items ?? []).map(upgradeItem).filter(o => ITEMS.some(i => i.id === o.id)),
     };
   } catch {
     return fresh;
@@ -124,11 +183,28 @@ export function upgradeForge(s: Save): boolean {
 // Un héros ne porte qu'un objet par emplacement ; un objet n'a qu'un porteur.
 export function equip(s: Save, hero: HeroKind, uid: number) {
   const chosen = s.items.find(i => i.uid === uid);
-  if (!chosen) return;
+  if (!chosen || !canWear(hero, chosen.id)) return;
   const slot = item(chosen.id).slot;
   const wasMine = chosen.by === hero;
   for (const o of s.items) if (o.by === hero && item(o.id).slot === slot) o.by = null;
   chosen.by = wasMine ? null : hero;
+}
+
+export function canRecruit(s: Save, hero: HeroKind) {
+  const r = RECRUITS[hero];
+  return !!r && !s.recruited.includes(hero) && s.gold >= r.gold && playerLevel(s) >= r.level;
+}
+export function recruit(s: Save, hero: HeroKind): boolean {
+  if (!canRecruit(s, hero)) return false;
+  s.gold -= RECRUITS[hero]!.gold;
+  s.recruited.push(hero);
+  return true;
+}
+// Ajoute ou retire un héros du groupe (entre 1 et 4 membres).
+export function toggleParty(s: Save, hero: HeroKind) {
+  if (s.party.includes(hero)) {
+    if (s.party.length > 1) s.party = s.party.filter(h => h !== hero);
+  } else if (s.recruited.includes(hero) && s.party.length < PARTY_SIZE) s.party.push(hero);
 }
 
 export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
@@ -143,7 +219,7 @@ export function modsFor(s: Save, hero: HeroKind): Required<Mods> {
 
 // La force des héros pour une expédition : niveau (+8 % par niveau), talents et équipement.
 export function runFor(s: Save, dungeon: number): Run {
-  const run = baseRun(dungeon);
+  const run = baseRun(dungeon, s.party);
   const bonus = (heroLevel(s) - 1) * 0.08;
   for (const hero of HEROES) {
     const m = modsFor(s, hero), st = run.stats[hero];
