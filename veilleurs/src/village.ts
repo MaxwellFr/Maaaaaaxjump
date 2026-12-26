@@ -65,9 +65,9 @@ export function createVillage(host: HTMLElement, renderer: THREE.WebGLRenderer, 
     camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
     const tan = Math.tan((camera.fov * Math.PI) / 360), elev = 0.6;
-    const distance = Math.max(5.9 / tan, 10 / (tan * camera.aspect)) + 2;
+    const distance = Math.max(6.9 / tan, 10 / (tan * camera.aspect)) + 2;
     camera.position.set(0, Math.sin(elev) * distance + 0.5, Math.cos(elev) * distance);
-    camera.lookAt(0, 1.2, 0);
+    camera.lookAt(0, 1.7, 0);
     camera.updateMatrixWorld();
   }
 
