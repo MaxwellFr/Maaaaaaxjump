@@ -264,3 +264,16 @@ test('enchaînement : niveau suivant, puis chapitre suivant, puis fin', () => {
   assert.deepEqual(P.following(save, 0, BOSS_LEVEL), { chapter: 1, level: 0 });
   assert.equal(P.following(save, 1, BOSS_LEVEL), null);
 });
+
+test('quêtes du jour : progrès, récompense unique, remise à zéro le lendemain', () => {
+  const save = P.newSave();
+  P.refreshQuests(save, '2026-01-01');
+  for (let i = 0; i < 3; i++) P.reward(save, 0, 3, true, 0);
+  const gold = save.gold;
+  assert.equal(P.claimQuest(save, 'win'), 150);
+  assert.equal(P.claimQuest(save, 'win'), 0);
+  assert.equal(save.gold, gold + 150);
+  assert.equal(P.claimQuest(save, 'craft'), 0, 'pas encore faite');
+  P.refreshQuests(save, '2026-01-02');
+  assert.deepEqual(save.quests, { day: '2026-01-02', done: {}, claimed: [] });
+});

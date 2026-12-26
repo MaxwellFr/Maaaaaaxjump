@@ -37,6 +37,7 @@ const NAMES = {
   traque: 'shadow-grasp', voile: 'invisible', nuit: 'night-sleep',
   // menus
   village: 'village', taverne: 'beer-stein', coffre: 'locked-chest', butin: 'open-chest', etoile: 'round-star', auto: 'cycle',
+  quetes: 'scroll-unfurled', piece: 'two-coins', niveau: 'upgrade',
   // divers
   lock: 'padlock', up: 'upgrade', anvil: 'anvil',
 };

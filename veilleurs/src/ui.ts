@@ -1,12 +1,13 @@
 // Écrans hors combat : carte des donjons, héros, forge et butin.
 import { ACTIVES, ALT_LEVEL, STATS } from './config.ts';
 import type { HeroKind } from './config.ts';
-import { ICONS, RARITY, svg, tile } from './icons.ts';
+import { ICONS, RARITY, RARITY_NAMES, svg, tile } from './icons.ts';
 import * as P from './progress.ts';
 import type { Preview } from './preview.ts';
 
 export interface Actions {
   close(): void;
+  go(where: P.Quest['go']): void;
   changed(): void;          // la sauvegarde a été modifiée
 }
 
@@ -29,16 +30,18 @@ const LEFT: P.Slot[] = ['casque', 'amulette', 'torse', 'gants'];
 const RIGHT: P.Slot[] = ['ceinture', 'bottes', 'anneau', 'arme'];
 
 const colorOf = (id: string) => RARITY[P.item(id).tier - 1];
-const itemTile = (o: P.Owned, attrs: string, cls = '') => tile(P.item(o.id).glyph, colorOf(o.id), o.plus ? `+${o.plus}` : '', attrs, cls);
+const itemTile = (o: P.Owned, attrs: string, cls = '', named = false) =>
+  tile(P.item(o.id).glyph, colorOf(o.id), o.plus ? `+${o.plus}` : '', attrs, cls, named ? RARITY_NAMES[P.item(o.id).tier - 1] : '');
 
 function open(title: string, body: string, actions: Actions, onClick: (key: string, value: string) => void, closeLabel = 'Retour', head = '') {
   const screen = $('screen');
+  screen.classList.remove('burst', 'defeat');
   const scrollers = () => [...screen.querySelectorAll('.body, .lists, .detail, .skillbook')];
   const scroll = scrollers().map(el => el.scrollTop);
   const same = screen.dataset.title === title;
   screen.dataset.title = title;
   screen.hidden = false;
-  screen.innerHTML = `<header><h2>${title}</h2>${head}<button data-close>${closeLabel}</button></header><div class="body">${body}</div>`;
+  screen.innerHTML = `<header><h2>${title}</h2>${head}<button data-close aria-label="${closeLabel}">${closeLabel === 'Retour' ? '✕' : closeLabel}</button></header><div class="body">${body}</div>`;
   if (same) scrollers().forEach((el, i) => (el.scrollTop = scroll[i] ?? 0));
   screen.onclick = e => {
     const el = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
@@ -50,6 +53,7 @@ function open(title: string, body: string, actions: Actions, onClick: (key: stri
 }
 
 export function hide() {
+  $('screen').classList.remove('burst', 'defeat');
   $('screen').hidden = true;
   $('screen').dataset.title = '';
 }
@@ -83,7 +87,7 @@ function equipmentTab(save: P.Save) {
       ${action(mine ? 'Retirer' : 'Équiper', `data-equip="${shown.uid}"`)}
       ${action(max ? `+${shown.plus} : maximum` : `Améliorer · ${cost} or`, `data-enhance="${shown.uid}"`, max || save.gold < cost)}`;
   }
-  const others = bag.map(o => itemTile(o, `data-pick="${o.uid}"`, `${o === shown ? 'on' : ''} ${o.by === hero ? 'worn' : ''}`)).join('');
+  const others = bag.map(o => itemTile(o, `data-pick="${o.uid}"`, `big ${o === shown ? 'on' : ''} ${o.by === hero ? 'worn' : ''}`, true)).join('');
   const st = P.runFor(save, 0).stats[hero];
   return `<div class="doll">${column(LEFT)}
     <div class="stand"><div id="model"></div><p>${svg('vigueur')}${st.hp}${svg('brute')}${st.damage}${st.heal ? `${svg('grace')}${st.heal}` : ''}</p></div>
@@ -251,15 +255,63 @@ export function showForge(save: P.Save, actions: Actions) {
     });
 }
 
+export function showQuests(save: P.Save, actions: Actions) {
+  const hours = Math.max(1, Math.ceil((new Date().setHours(24, 0, 0, 0) - Date.now()) / 3600000));
+  const rows = P.QUESTS.map(q => {
+    const done = P.questDone(save, q), claimed = save.quests.claimed.includes(q.id);
+    const button = claimed ? '<span class="ok">Fait ✓</span>'
+      : P.canClaim(save, q) ? `<button class="act green" data-claim="${q.id}">Obtenir</button>`
+      : `<button class="act" data-goto="${q.go}">Y aller</button>`;
+    return `<article class="quest ${claimed ? 'done' : ''}">${tile(q.glyph, '#8a5a2e')}
+      <div><b>${q.name}</b><small>${q.text}</small><span class="gauge"><i style="width:${(done / q.goal) * 100}%"></i><em>${done}/${q.goal}</em></span></div>
+      <strong>${q.gold}${svg('piece')}</strong>${button}</article>`;
+  }).join('');
+  open('Quêtes quotidiennes', `<p class="dim">Nouvelles quêtes dans ${hours} h · ${save.gold} or</p>${rows}`, actions, (key, value) => {
+    if (key === 'goto') return actions.go(value as P.Quest['go']);
+    P.claimQuest(save, value);
+    actions.changed();
+    showQuests(save, actions);
+  });
+}
+
+// Le butin se découvre un lot à la fois ; « Tout obtenir » saute au récapitulatif.
 export function showReward(won: boolean, total: number, rooms: number, stars: number, r: P.Reward, actions: Actions, chain?: { label: string; now(): void }) {
-  const lines = [
-    won ? `<p class="stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">${svg('etoile')}</i>`).join('')}</p><p class="dim">Victoire · aucun héros tombé · rapidité</p>` : '',
-    `<p>Salles nettoyées : ${rooms} / ${total}</p>`,
-    `<p class="big">+${r.gold} or · +${r.xp} XP</p>`,
-    r.item ? `<div class="loot">${tile(P.item(r.item).glyph, colorOf(r.item))}<b class="gold">${P.item(r.item).name}</b></div>` : '',
-    r.heroLevel ? `<p class="gold">Tes héros passent niveau ${r.heroLevel} : des points de talent à placer !</p>` : '',
-    r.playerLevel === P.UNLOCK.forge ? '<p class="gold">La forge est ouverte !</p>' : '',
-    chain ? `<p>${chain.label} dans <b id="countdown"></b> s</p><button class="act" data-now="1">Y aller tout de suite</button>` : '',
-  ].join('');
-  open(won ? 'Victoire !' : 'Repli', `<div class="centre">${lines}</div>`, actions, () => chain?.now(), chain ? 'Arrêter' : 'Continuer');
+  const loot = [
+    r.item ? { title: P.item(r.item).name, art: tile(P.item(r.item).glyph, colorOf(r.item), '', '', 'huge', 'Légende'), value: 'Nouvel objet' } : null,
+    r.gold ? { title: 'Pièces d’or', art: tile('piece', '#d9981c', '', '', 'huge round'), value: `+${r.gold}` } : null,
+    r.xp ? { title: 'Expérience des héros', art: tile('etoile', '#3f9a3a', '', '', 'huge'), value: `+${r.xp} XP` } : null,
+    r.heroLevel ? { title: 'Niveau supérieur !', art: tile('niveau', '#3a7bd5', '', '', 'huge round'), value: `Niveau ${r.heroLevel}` } : null,
+  ].filter(x => x !== null);
+  const starRow = won ? `<p class="stars">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">${svg('etoile')}</i>`).join('')}</p>` : '';
+  let step = 0;
+
+  function summary() {
+    open(won ? 'Victoire !' : 'Repli', `<div class="centre">${starRow}
+      <p>Salles nettoyées : ${rooms} / ${total}</p>
+      <div class="spoils">${loot.map(l => `<figure>${l.art}<figcaption>${l.value}</figcaption></figure>`).join('')}</div>
+      ${r.playerLevel === P.UNLOCK.forge ? '<p class="gold">La forge est ouverte !</p>' : ''}
+      ${chain ? `<p>${chain.label} dans <b id="countdown"></b> s</p><button class="act green" data-now="1">Y aller tout de suite</button>` : ''}</div>`,
+      actions, () => chain?.now(), chain ? 'Arrêter' : 'Continuer');
+    $('screen').classList.add(won ? 'burst' : 'defeat');
+  }
+
+  function reveal() {
+    const l = loot[step];
+    const screen = $('screen');
+    screen.hidden = false;
+    screen.dataset.title = 'butin';
+    screen.classList.add('burst');
+    screen.innerHTML = `<div class="reveal">${step === 0 ? starRow : ''}<h2>${l.title}</h2>${l.art}<p class="value">${l.value}</p>
+      <button class="act green all">Tout obtenir</button><span class="hint">Touche pour continuer</span>
+      <span class="left">Lots restants : <b>${loot.length - step - 1}</b></span></div>`;
+    screen.onclick = e => {
+      step = (e.target as Element).closest('.all') ? loot.length : step + 1;
+      if (step < loot.length) reveal();
+      else summary();
+    };
+  }
+
+  // En mode Auto, on va droit au récapitulatif pour ne pas bloquer la série.
+  if (chain || !loot.length) summary();
+  else reveal();   // même une défaite découvre ce qui a été gagné
 }

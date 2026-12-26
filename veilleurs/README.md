@@ -13,7 +13,7 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 - `src/progress.ts` : sauvegarde, niveaux, talents, équipement, forge
 - `src/village.ts`, `src/ui.ts` : village et écrans
 - `src/looks.ts`, `src/preview.ts` : apparence des personnages et aperçus dans les menus
-- `src/map.ts` : carte des chapitres
+- `src/world.ts`, `src/map.ts` : carte 3D des chapitres et ses menus
 - `src/boons.ts`, `src/auto.ts` : bonus d'expédition et mode Auto
 - `src/sim.ts` : règles du jeu, sans affichage
 - `src/render.ts` : scène 3D, animations et effets
@@ -26,3 +26,5 @@ Icônes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et contribu
 ## Mise en ligne
 
 Le jeu est servi par GitHub Pages depuis le dossier `jouer/` de la branche `main` : y copier `dist/index.html` et `web/icone.png`.
+
+Police : Lilita One (SIL Open Font License 1.1), via `@fontsource/lilita-one`.

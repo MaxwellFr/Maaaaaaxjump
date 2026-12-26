@@ -154,6 +154,7 @@ export function enhance(s: Save, uid: number): boolean {
   if (!o || o.plus >= maxPlus(s) || s.gold < enhanceCost(o)) return false;
   s.gold -= enhanceCost(o);
   o.plus++;
+  track(s, 'enhance');
   return true;
 }
 
@@ -202,6 +203,7 @@ export interface Save {
   stars: Record<string, number>;                // « chapitre-niveau » → 1 à 3 étoiles
   auto: boolean;
   idleAt: number;                               // début de l'or accumulé au repos (0 : pas encore)
+  quests: { day: string; done: Record<string, number>; claimed: string[] };
   items: Owned[];
   forge: number;
   cleared: number[];                            // donjons terminés au moins une fois
@@ -213,7 +215,7 @@ const perHero = <T>(make: (h: HeroKind) => T) => Object.fromEntries(HEROES.map(h
 
 export const newSave = (): Save => ({
   v: 1, gold: 0, xp: 0, items: [], forge: 1, cleared: [],
-  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, stars: {}, auto: false, idleAt: 0,
+  talents: perHero(() => []), passives: perHero(() => []), active: perHero(h => ACTIVES[h][0].id), ranks: {}, stars: {}, auto: false, idleAt: 0, quests: { day: '', done: {}, claimed: [] },
   recruited: [...DEFAULT_PARTY], party: [...DEFAULT_PARTY],
 });
 
@@ -241,7 +243,8 @@ export function parseSave(text: string | null): Save {
     const stars = { ...old.stars };
     for (const d of old.cleared ?? []) LEVELS.forEach((_, l) => (stars[`${d}-${l}`] ??= 1));
     return {
-      ...fresh, ...old, v: 1, stars, recruited, party: party.length ? party : fresh.party,
+      ...fresh, ...old, v: 1, stars,
+      quests: { ...fresh.quests, ...old.quests }, recruited, party: party.length ? party : fresh.party,
       talents: perHero(h => validTalents(h, old.talents?.[h])),
       passives: perHero(h => (old.passives?.[h] ?? []).filter(id => PASSIVES[h].some(p => p.id === id)).slice(0, PASSIVE_LEVELS.length)),
       active: perHero(h => ACTIVES[h].find(a => a.id === old.active?.[h])?.id ?? ACTIVES[h][0].id),
@@ -292,6 +295,29 @@ export function collectIdle(s: Save, now: number): number {
   return gold;
 }
 
+// Quêtes du jour : elles repartent de zéro à chaque nouvelle journée.
+export interface Quest { id: string; name: string; text: string; goal: number; gold: number; glyph: string; go: 'carte' | 'forge' | 'heros' }
+export const QUESTS: Quest[] = [
+  { id: 'win', name: 'Conquérants', text: 'Gagne 3 niveaux', goal: 3, gold: 150, glyph: 'epee', go: 'carte' },
+  { id: 'rooms', name: 'Grand ménage', text: 'Nettoie 10 salles', goal: 10, gold: 120, glyph: 'butin', go: 'carte' },
+  { id: 'craft', name: 'Forgeron', text: 'Fabrique un objet à la forge', goal: 1, gold: 80, glyph: 'anvil', go: 'forge' },
+  { id: 'enhance', name: 'Artisan', text: 'Améliore deux fois un objet', goal: 2, gold: 100, glyph: 'niveau', go: 'heros' },
+  { id: 'upskill', name: 'Entraînement', text: 'Monte une compétence', goal: 1, gold: 100, glyph: 'brute', go: 'heros' },
+];
+export function refreshQuests(s: Save, day: string) {
+  if (s.quests.day !== day) s.quests = { day, done: {}, claimed: [] };
+}
+export const track = (s: Save, id: string, n = 1) => { s.quests.done[id] = (s.quests.done[id] ?? 0) + n; };
+export const questDone = (s: Save, q: Quest) => Math.min(q.goal, s.quests.done[q.id] ?? 0);
+export const canClaim = (s: Save, q: Quest) => questDone(s, q) >= q.goal && !s.quests.claimed.includes(q.id);
+export function claimQuest(s: Save, id: string): number {
+  const q = QUESTS.find(x => x.id === id);
+  if (!q || !canClaim(s, q)) return 0;
+  s.quests.claimed.push(id);
+  s.gold += q.gold;
+  return q.gold;
+}
+
 export function canLearn(s: Save, hero: HeroKind, id: string) {
   if (freePoints(s, hero) <= 0) return false;
   return TREES[hero].some(b => {
@@ -324,6 +350,7 @@ export function upgradeSkill(s: Save, hero: HeroKind, id: string): boolean {
   if (!skillUnlocked(s, hero, id) || skillLevel(s, id) >= MAX_SKILL || s.gold < skillCost(s, id)) return false;
   s.gold -= skillCost(s, id);
   s.ranks[id] = skillLevel(s, id) + 1;
+  track(s, 'upskill');
   return true;
 }
 export const activeOf = (s: Save, hero: HeroKind) => ACTIVES[hero].find(a => a.id === s.active[hero])!;
@@ -335,6 +362,7 @@ export function craft(s: Save, id: string): boolean {
   if (!it.cost || !it.forge || it.forge > s.forge || s.gold < it.cost || playerLevel(s) < UNLOCK.forge) return false;
   s.gold -= it.cost;
   addItem(s, id);
+  track(s, 'craft');
   return true;
 }
 
@@ -416,6 +444,8 @@ export function reward(s: Save, dungeon: number, rooms: number, won: boolean, le
   const before = { hero: heroLevel(s), player: playerLevel(s) };
   s.gold += gold;
   s.xp += xp;
+  track(s, 'rooms', rooms);
+  if (won) track(s, 'win');
   let found: string | null = null;
   if (won) {
     const key = `${dungeon}-${level}`;

@@ -10,9 +10,10 @@ export const ICONS: Record<HeroKind, { color: string }> = {
 };
 // Couleur selon la rareté : commun, rare, épique, légendaire.
 export const RARITY = ['#4f9a4a', '#3a7bd5', '#8e4fc7', '#d9831c'];
+export const RARITY_NAMES = ['Commun', 'Rare', 'Épique', 'Légende'];
 
 // Une case d'icône, façon objet de jeu de rôle.
-export function tile(key: string, color: string, badge = '', attrs = '', cls = '') {
+export function tile(key: string, color: string, badge = '', attrs = '', cls = '', ribbon = '') {
   const tag = attrs ? 'button' : 'span';
-  return `<${tag} class="tile ${cls}" style="--c:${color}" ${attrs}>${svg(key)}${badge ? `<em>${badge}</em>` : ''}</${tag}>`;
+  return `<${tag} class="tile ${cls}" style="--c:${color}" ${attrs}>${svg(key)}${badge ? `<em>${badge}</em>` : ''}${ribbon ? `<u>${ribbon}</u>` : ''}</${tag}>`;
 }

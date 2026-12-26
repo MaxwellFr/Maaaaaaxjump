@@ -49,7 +49,7 @@
   #panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #1a1420cc; padding: 20px; }
   #panel[hidden] { display: none; }
   #panel > div { max-width: 460px; max-height: 100%; overflow-y: auto; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-  #place { position: absolute; top: 26%; left: 0; right: 0; text-align: center; font: 700 24px/1.3 Georgia, serif; color: #f2c230; text-shadow: 0 2px 6px #000; pointer-events: none; padding: 0 16px; }
+  #place { position: absolute; top: 26%; left: 0; right: 0; text-align: center; font: 400 24px/1.3 Lilita, system-ui, sans-serif; color: #f2c230; text-shadow: 0 2px 6px #000; pointer-events: none; padding: 0 16px; }
   #panel { background: #0d0f18b8 !important; }
   .num { position: absolute; font-size: 16px; transform: translate(-50%, 0); text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: rise .8s ease-out forwards; }
   .num.hit { color: #ffd27a; } .num.heal { color: #7dffa0; }
@@ -67,7 +67,7 @@
   #screen { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: #14131fee; padding: calc(var(--st) + 8px) calc(var(--sr) + 14px) calc(var(--sb) + 4px) calc(var(--sl) + 14px); }
   #screen[hidden] { display: none; }
   #screen header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 8px; }
-  #screen h2 { font: 700 21px/1.2 Georgia, serif; color: #f2c230; }
+  #screen h2 { font: 400 21px/1.2 Lilita, system-ui, sans-serif; color: #f2c230; }
   #screen header button { padding: 7px 14px; font-size: 14px; }
   #screen .body { flex: 1; min-height: 0; overflow-y: auto; touch-action: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
   #screen h4 { color: #f2c230; font-size: 14px; margin: 2px 0 6px; }
@@ -75,7 +75,7 @@
   .centre { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 10px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
   .card { background: #25233a; border: 2px solid #f2c23066; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .card h3 { font: 700 17px Georgia, serif; } .card p { flex: none; } .card.locked { opacity: 0.6; border-color: #555; }
+  .card h3 { font: 400 17px Lilita, system-ui, sans-serif; } .card p { flex: none; } .card.locked { opacity: 0.6; border-color: #555; }
   #screen header nav { flex: 1; display: flex; gap: 5px; justify-content: center; min-width: 0; }
   #screen .tab { position: relative; background: #25233a; display: flex; flex-direction: column; align-items: center; padding: 2px 4px; min-width: 0; flex: 0 1 56px; }
   #screen .tab.on { background: #3d3a63; outline: 2px solid #f2c230; }
@@ -119,7 +119,7 @@
   .detail { background: #201e33; border: 2px solid #f2c23055; border-radius: 12px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; touch-action: auto; min-height: 0; font-size: 12px; }
   .detail > * { flex: none; }
   .head { display: flex; gap: 8px; align-items: center; }
-  .head b { display: block; font: 700 14px Georgia, serif; }
+  .head b { display: block; font: 400 14px Lilita, system-ui, sans-serif; }
   .head small { color: #b9b4c6; }
   .next { color: #8dff7a; }
   #screen .act { width: 100%; padding: 7px; font-size: 13px; }
@@ -166,40 +166,113 @@
   #thanks[hidden] { display: none; }
   [data-scene=village] #auto { display: none; }
   #auto.on { background: #2f8a4a; box-shadow: 0 0 0 2px #8dff7a; }
-  /* Carte d'un chapitre. */
-  #screen .map { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 40%, #12466f, #071a3a 80%); padding: calc(var(--st) + 4px) calc(var(--sr) + 10px) calc(var(--sb) + 4px) calc(var(--sl) + 10px); }
-  .map .purse { position: absolute; top: calc(var(--st) + 8px); right: calc(var(--sr) + 10px); background: #0009; padding: 3px 10px; border-radius: 10px; font-weight: 700; font-size: 12px; }
-  #screen .map header { justify-content: center; gap: 8px; padding: 22px 0 0; }
-  .map header h2 { min-width: 0; text-align: center; font-size: 18px; color: #fff3d0; }
-  #screen .map header button { background: #ffffff1f; padding: 2px 12px; font-size: 20px; }
-  .map .board { flex: 1; min-height: 0; width: 100%; }
-  .hexa { cursor: pointer; }
-  .hexa .rim { fill: #3b2a18; } .hexa .edge { fill: none; stroke: #14111f; stroke-width: 2.5; }
-  .hexa.on .edge { stroke: #7dff5a; stroke-width: 4; }
-  .hexa.closed .land { filter: grayscale(1) brightness(0.7); }
-  .hexa .pin { fill: #b9824a; stroke: #14111f; stroke-width: 2; } .hexa.on .pin { fill: #27b326; } .hexa.closed .pin { fill: #77738c; }
-  .hexa text { fill: #fff; font: 800 13px system-ui, sans-serif; text-anchor: middle; }
-  .hexa .caption { font-size: 11px; }
-  .loot-line { text-align: center; font-size: 11px; color: #9fc0e0; }
-  .map footer { display: flex; align-items: flex-end; gap: 4px; flex: none; }
-  #screen .nav { position: relative; background: none; display: flex; flex-direction: column; align-items: center; padding: 2px 8px; min-width: 56px; color: #fff3d0; }
-  #screen .nav svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #000a); color: #f2c230; }
+  /* Carte d'un chapitre : la scène 3D, et par-dessus les étiquettes et les menus. */
+  #screen[data-title=carte] { background: none; padding: 0; }
+  #app:has(#screen[data-title=carte]:not([hidden])) #village, #app:has(#screen[data-title^=Qu]:not([hidden])) #village { display: none; }
+  #screen .map { position: absolute; inset: 0; }
+  .map header { position: absolute; top: calc(var(--st) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .map header h2 { font-size: 20px; }
+  #screen .map header button { padding: 2px 12px; font-size: 22px; }
+  .chips { position: absolute; top: calc(var(--st) + 8px); right: calc(var(--sr) + 10px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .chips span { display: flex; align-items: center; gap: 5px; background: #2a1608d9; border: 2px solid #0d0805; border-radius: 20px; padding: 2px 10px 2px 6px; font-size: 14px; }
+  .chips svg { width: 17px; height: 17px; color: #8dff7a; } .chips .coin svg { color: #ffd23f; } .chips small { color: #d9c29a; font-size: 11px; }
+  #screen .tag { position: absolute; transform: translate(-50%, -30%); display: flex; flex-direction: column; align-items: center; gap: 1px; background: none; border: 0; box-shadow: none; padding: 0; }
+  .tag > b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 50%; background: linear-gradient(#e0a45c, #9a6128); border: 2.5px solid #2a1608; box-shadow: inset 0 2px 0 #fff6, 0 3px 0 #0007; font-size: 16px; }
+  .tag.on > b { background: linear-gradient(#7dea4a, #27941f); width: 36px; height: 36px; font-size: 19px; }
+  .tag > b svg { width: 16px; height: 16px; }
+  #screen .tag:disabled { opacity: 0.85; } .tag:disabled > b { background: linear-gradient(#8b88a0, #55526a); }
+  .tag > span { display: flex; } .tag i { width: 15px; height: 15px; color: #3b3450; filter: drop-shadow(0 1px 0 #000); } .tag i.on { color: #ffd23f; } .tag i svg { width: 100%; height: 100%; }
+  .tag.chest { pointer-events: none; }
+  .tag.chest .tile { width: 32px; height: 32px; } .tag.chest small { background: #2a1608d9; border-radius: 8px; padding: 0 7px; font-size: 11px; white-space: nowrap; }
+  .map footer { position: absolute; left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 6px); display: flex; align-items: flex-end; gap: 5px; }
+  #screen .nav { position: relative; display: flex; flex-direction: column; align-items: center; padding: 3px 4px 2px; width: 56px; }
+  #screen .nav svg { width: 27px; height: 27px; filter: drop-shadow(0 2px 0 #000a); color: #ffd978; }
   .nav span { font-size: 11px; }
-  .nav u { position: absolute; top: 0; right: 10px; width: 11px; height: 11px; border-radius: 50%; background: #ff4d3d; border: 2px solid #fff; }
-  #screen .fight { margin-left: auto; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 17px; padding: 7px 14px; border: 2px solid #f2c230; }
-  .fight svg { width: 30px; height: 30px; } .fight small { display: block; font-size: 11px; font-weight: 400; }
+  .nav u { position: absolute; top: -5px; right: -4px; width: 13px; height: 13px; border-radius: 50%; background: #ff3b2d; border: 2px solid #fff; }
+  #screen .fight { margin-left: auto; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 21px; padding: 7px 16px; }
+  .fight svg { width: 32px; height: 32px; } .fight small { display: block; font-size: 12px; }
   .stars { display: flex; justify-content: center; gap: 8px; } .stars i { width: 42px; height: 42px; color: #55506e; } .stars i.on { color: #ffd23f; } .stars svg { width: 100%; height: 100%; }
   /* Choix d'un bonus entre deux salles. */
   #boons { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0009; }
   #boons[hidden] { display: none; }
-  #boons h2 { font: 700 22px Georgia, serif; color: #f2c230; }
+  #boons h2 { font: 400 22px Lilita, system-ui, sans-serif; color: #f2c230; }
   #cards { display: flex; gap: 10px; padding: 0 12px; }
   #cards button { width: 170px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #25233a; border: 2px solid #f2c230; padding: 12px 8px; }
   #cards button span.tile { width: 58px; height: 58px; }
   #cards button > span:last-child { font-weight: 400; font-size: 12px; color: #c9c4d6; }
   #app:has(#boons:not([hidden])) #place { display: none; }
   #screen .map button:disabled { opacity: 0.35; }
-  h1 { font: 700 30px/1.2 Georgia, serif; color: #f2c230; }
+  h1 { font: 400 30px/1.2 Lilita, system-ui, sans-serif; color: #f2c230; }
+
+  /* ---- Habillage commun : bois, parchemin et gros boutons. ---- */
+  html, body, button { font-family: Lilita, system-ui, sans-serif; font-weight: 400; letter-spacing: 0.2px; }
+  h1, h2, h3, h4, b, strong, .head b, .card h3 { font-family: Lilita, system-ui, sans-serif; font-weight: 400; }
+  h2, .map header h2, #screen h2, #boons h2 { color: #ffe9b8; text-shadow: -2px 0 #2a1608, 2px 0 #2a1608, 0 -2px #2a1608, 0 3px #2a1608; }
+  button, #labels button, #screen .act, #screen header button { border: 2.5px solid #2a1608; border-radius: 11px; color: #fff; text-shadow: 0 2px 0 #0008;
+    background: linear-gradient(#ffad45, #d9601c); box-shadow: inset 0 2px 0 #fff6, inset 0 -4px 0 #0003, 0 3px 0 #2a1608; }
+  button:active:not(:disabled) { translate: 0 2px; }
+  #screen .act.green, #screen .fight { background: linear-gradient(#7fe04a, #2e9a22); }
+  #screen header [data-close] { background: linear-gradient(#ff6a50, #c32b1c); min-width: 40px; font-size: 18px; }
+  #screen button:disabled, #screen .act:disabled { background: linear-gradient(#a59a8c, #6f665c); opacity: 0.75; }
+  #screen { background: radial-gradient(ellipse at 50% 0, #8a5530, #4a2a17 75%); color: #fff; }
+  #screen[data-title=carte] { background: none; }
+  #screen[data-title^=Qu] { background: #0b1a2ccc; }
+  #screen header { border-bottom: 3px solid #2a1608; margin-bottom: 6px; padding-bottom: 7px; }
+  #screen nav .tab, #screen .subtabs button { background: linear-gradient(#a56c3e, #744424); box-shadow: inset 0 2px 0 #fff3, 0 2px 0 #2a1608; }
+  #screen nav .tab.on, #screen .subtabs button.on { background: linear-gradient(#fff0cb, #e5c48a); color: #4a2a12; text-shadow: none; border-color: #2a1608; }
+  .map footer .nav, #screen .nav { background: linear-gradient(#8a5a34, #5a3418); }
+  #screen .map header button { background: linear-gradient(#a56c3e, #744424); }
+  #screen .detail, .card, .quest, #cards button { background: linear-gradient(#f6e3bb, #e3c58e); color: #4a2a12; text-shadow: none; border: 2.5px solid #2a1608; border-radius: 12px; box-shadow: inset 0 0 14px #a8743a66, 0 3px 0 #2a1608; }
+  #screen .detail .dim, .card .dim, .quest small, .head small, #cards button > span:last-child { color: #8a6236; }
+  #screen .detail .next { color: #2c7d14; } #screen .detail .gold { color: #9a5b00; }
+  #screen .detail h4 { color: #6b3f18; }
+  #screen .card button { color: #fff; }
+  #screen .lists h4, #screen .skillbook h4, .branch h4 { color: #ffd978; text-shadow: 0 2px 0 #2a1608; }
+  #screen .row { background: linear-gradient(#f6e3bb, #e3c58e); color: #4a2a12; text-shadow: none; }
+  #screen .row span { color: #8a6236; } #screen .row em { color: #9a5b00; }
+  #screen .dim { color: #e8d2ab; } #screen .detail .dim, #screen .card .dim { color: #8a6236; }
+  #screen .node { color: #fff; }
+  .tile { border: 2.5px solid #2a1608; }
+  .tile.big { border-color: #2a1608; width: 56px; height: 56px; }
+  .row-tiles .tile.big.round { border-color: #ffd23f; }
+  .tile u { position: absolute; left: 0; right: 0; bottom: 0; background: #000a; border-radius: 0 0 6px 6px; font-size: 9px; line-height: 13px; text-decoration: none; }
+  .tile:has(u) em { top: -4px; bottom: auto; }
+  .tile:has(u) svg { margin-bottom: 11px; width: 66%; height: 66%; }
+  .tile.huge { width: 110px; height: 110px; border-width: 4px; } .tile.huge u { font-size: 13px; line-height: 20px; }
+  .bag { align-content: flex-start; }
+  #labels button { background: linear-gradient(#8a5a34, #5a3418); border-color: #2a1608; }
+  #labels button.locked { background: linear-gradient(#8b8791, #5a5660); border-color: #2a1608; }
+  #purse, #wave { border: 2px solid #0d0805; border-radius: 20px; background: #2a1608d9; }
+  /* Quêtes */
+  #screen .quest { display: grid; grid-template-columns: auto 1fr auto 96px; align-items: center; gap: 10px; padding: 6px 10px; flex: none; }
+  .quest b { display: block; font-size: 15px; color: #6b3f18; } .quest small { display: block; font-size: 12px; }
+  .quest strong { display: flex; align-items: center; gap: 4px; font-size: 17px; } .quest strong svg { width: 20px; height: 20px; color: #b97a00; }
+  .quest.done { opacity: 0.6; } .quest .ok { text-align: center; color: #2c7d14; }
+  .gauge { position: relative; display: block; height: 13px; background: #2a1608; border-radius: 7px; overflow: hidden; margin-top: 2px; }
+  .gauge i { display: block; height: 100%; background: linear-gradient(#8dea4a, #3a9a22); }
+  .gauge em { position: absolute; inset: 0; text-align: center; font-style: normal; font-size: 10px; line-height: 13px; color: #fff; }
+  /* Butin */
+  #screen.burst { background: #ff8a12; overflow: hidden; }
+  #screen.burst::before { content: ''; position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; pointer-events: none;
+    background: repeating-conic-gradient(#fff3 0 7deg, #0000 7deg 20deg); animation: turn 40s linear infinite; }
+  #screen.burst::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, #fff9, #ffd45c55 22%, #0000 55%); }
+  #screen.burst > * { position: relative; z-index: 1; }
+  #screen.burst header { border: 0; } #screen.burst .dim, #screen.burst .gold { color: #fff; }
+  @keyframes turn { to { rotate: 360deg; } }
+  .reveal { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .reveal h2 { font-size: 22px; }
+  .reveal .tile.huge { animation: pop 0.35s ease-out; }
+  @keyframes pop { from { scale: 0.3; } 70% { scale: 1.15; } }
+  .value { font-size: 30px; text-shadow: -2px 0 #2a1608, 2px 0 #2a1608, 0 -2px #2a1608, 0 3px #2a1608; }
+  #screen .reveal .all { position: absolute; left: 0; bottom: 4px; width: auto; padding: 8px 16px; font-size: 15px; }
+  .hint { position: absolute; bottom: 8px; left: 50%; translate: -50%; white-space: nowrap; font-size: 14px; opacity: 0.85; text-shadow: 0 2px 0 #0008; }
+  .left { position: absolute; right: 0; bottom: 8px; font-size: 14px; text-shadow: 0 2px 0 #0008; }
+  .spoils { display: flex; justify-content: center; gap: 14px; } .spoils figure { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .spoils .tile.huge { width: 64px; height: 64px; border-width: 2.5px; } .spoils .tile.huge u { font-size: 9px; line-height: 13px; }
+  #app[data-scene=village] #corner { display: none; }
+  #screen.defeat { background: radial-gradient(ellipse at 50% 30%, #4b4664, #1c1a2a 75%); }
+  .map header { border: 0; padding: 0; margin: 0; }
+  #screen .map header { border: 0; padding-bottom: 0; }
 </style>
 </head>
 <body>

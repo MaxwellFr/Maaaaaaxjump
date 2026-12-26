@@ -51,3 +51,10 @@ Tout se lit en icônes : une case colorée par objet, talent ou compétence ; le
 - Pendant l'expédition : un bonus au choix entre deux salles, perdu à la fin.
 - Mode Auto : le groupe se bat seul, le joueur peut reprendre la main. Une victoire enchaîne sur le niveau suivant ; une défaite arrête la série.
 - Au repos : de l'or s'accumule, huit heures au maximum.
+
+## Direction graphique
+
+- Tout ce qui représente le monde est en 3D, avec les mêmes packs : village, carte, donjons.
+- Habillage unique : police Lilita, bois pour les menus, parchemin pour les fiches, gros boutons (vert : agir, orange : secondaire, rouge : fermer).
+- Butin découvert lot par lot ; rareté écrite sur les objets du sac.
+- Quêtes quotidiennes : elles repartent chaque jour.

@@ -49,3 +49,13 @@ await make('chest_gold.glb', 'chest_gold');
 for (const b of ['castle', 'barracks', 'blacksmith', 'tavern', 'church', 'home_A', 'home_B', 'well', 'market'])
   await make(`building_${b}_blue.gltf`, `village_${b}`);
 for (const d of ['trees_A_large', 'tree_single_A', 'mountain_A_grass_trees', 'flag_blue']) await make(`${d}.gltf`, `village_${d}`);
+// Carte des chapitres
+await make('hex_grass.gltf', 'map_hex');
+await make('building_windmill_blue.gltf', 'map_windmill');
+await make('building_tower_A_blue.gltf', 'map_tower');
+await make('mountain_A.gltf', 'map_mountain');
+await make('mountain_B_grass_trees.gltf', 'map_peaks');
+await make('rock_single_A.gltf', 'map_rock');
+await make('tent.gltf', 'map_tent');
+await make('cloud_big.gltf', 'map_cloud');
+await make('trees_B_medium.gltf', 'map_trees');

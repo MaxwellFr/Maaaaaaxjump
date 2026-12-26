@@ -4,7 +4,10 @@ import type { HeroKind } from './config.ts';
 import { VERSION, chooseBoon, createState, order, step, useSkill } from './sim.ts';
 import { autoplay } from './auto.ts';
 import { boonById } from './boons.ts';
-import { resetMap, showMap } from './map.ts';
+import { placeTags, resetMap, showMap, useWorld } from './map.ts';
+import { createWorld } from './world.ts';
+import type { World } from './world.ts';
+import lilita from './assets/lilita.woff2?inline';
 import type { MapActions } from './map.ts';
 import type { State, Unit } from './sim.ts';
 import { createView } from './render.ts';
@@ -27,6 +30,7 @@ const stage = $('stage');
 let view: ReturnType<typeof createView>;
 let village: ReturnType<typeof createVillage>;
 let preview: ReturnType<typeof createPreview>;
+let world: World;
 const line = $<SVGLineElement>('line');
 const bars = new Map<number, HTMLElement>();
 
@@ -57,6 +61,7 @@ function layout() {
   app.style.transform = rotated ? `translateX(${innerWidth}px) rotate(90deg)` : '';
   view?.resize();
   village?.resize();
+  world?.resize();
 }
 // Convertit la position du doigt dans le repère du jeu.
 const local = (e: PointerEvent) => (rotated ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
@@ -82,6 +87,7 @@ function leaveRun() {
 function goHome() {
   leaveRun();
   setMode('screen');
+  P.refreshQuests(save, today());
   showMap(save, mapActions);
 }
 function goVillage() {
@@ -90,7 +96,12 @@ function goVillage() {
   setMode('village');
 }
 
-const actions: ui.Actions = { close: goHome, changed: persist };
+const today = () => new Date().toLocaleDateString('sv');
+const actions: ui.Actions = {
+  close: goHome,
+  changed: persist,
+  go: where => (where === 'carte' ? goHome() : mapActions.go(where)),
+};
 
 const mapActions: MapActions = {
   changed: persist,
@@ -100,6 +111,7 @@ const mapActions: MapActions = {
     if (where === 'heros') ui.showHeroes(save, actions);
     if (where === 'forge') ui.showForge(save, actions);
     if (where === 'taverne') ui.showTavern(save, actions);
+    if (where === 'quetes') ui.showQuests(save, actions);
   },
   start(chapter, level) {
     ui.hide();
@@ -150,6 +162,7 @@ function finish() {
   const won = state.status === 'won';
   const rooms = won ? state.waves.length : state.wave;
   const stars = won ? P.rate(state) : 0;
+  P.refreshQuests(save, today());
   const prize = P.reward(save, state.dungeon, rooms, won, state.level, stars, Date.now());
   resetMap();
   persist();
@@ -389,8 +402,15 @@ function frame(now: number) {
     hud();
     if (mode === 'play' && state.status !== 'playing') finish();
   } else {
-    village.render();
-    villageHud();
+    // La carte est sa propre scène ; partout ailleurs, le village sert de fond.
+    const title = $('screen').dataset.title;
+    if (!$('screen').hidden && (title === 'carte' || title === 'Quêtes quotidiennes')) {
+      world.render(dt, now / 1000);
+      placeTags();
+    } else {
+      village.render();
+      villageHud();
+    }
     preview.animate(dt);
     if (chain && mode === 'screen') {
       chain.left -= dt;
@@ -420,6 +440,10 @@ async function boot(saved: unknown) {
     const models = await loadModels();
     view = createView($('scene'), renderer, models);
     village = createVillage($('scene'), renderer, models);
+    world = createWorld($('scene'), renderer, models);
+    useWorld(world);
+    // Si la police manque, le jeu garde celle du téléphone.
+    await new FontFace('Lilita', `url(${lilita})`).load().then(f => document.fonts.add(f)).catch(() => {});
     preview = createPreview(models);
     ui.usePreview(preview);
   } catch (error) {

@@ -37,8 +37,17 @@ import village_trees_A_large from './assets/village_trees_A_large.glb?inline';
 import village_tree_single_A from './assets/village_tree_single_A.glb?inline';
 import village_mountain_A_grass_trees from './assets/village_mountain_A_grass_trees.glb?inline';
 import village_flag_blue from './assets/village_flag_blue.glb?inline';
+import map_hex from './assets/map_hex.glb?inline';
+import map_windmill from './assets/map_windmill.glb?inline';
+import map_tower from './assets/map_tower.glb?inline';
+import map_mountain from './assets/map_mountain.glb?inline';
+import map_peaks from './assets/map_peaks.glb?inline';
+import map_rock from './assets/map_rock.glb?inline';
+import map_tent from './assets/map_tent.glb?inline';
+import map_cloud from './assets/map_cloud.glb?inline';
+import map_trees from './assets/map_trees.glb?inline';
 
-const SOURCES = { barbare, voleuse, liche, village_castle, village_barracks, village_blacksmith, village_tavern, village_church, village_home_A, village_home_B, village_well, village_market, village_trees_A_large, village_tree_single_A, village_mountain_A_grass_trees, village_flag_blue, chevalier, mage, rodeuse, squelette, brute, lame, hache, floor, floorRocks, wall, wallCracked, pillar, bannerBlue, bannerRed, torch, barrel, crates, rubble, chest };
+const SOURCES = { map_hex, map_windmill, map_tower, map_mountain, map_peaks, map_rock, map_tent, map_cloud, map_trees, barbare, voleuse, liche, village_castle, village_barracks, village_blacksmith, village_tavern, village_church, village_home_A, village_home_B, village_well, village_market, village_trees_A_large, village_tree_single_A, village_mountain_A_grass_trees, village_flag_blue, chevalier, mage, rodeuse, squelette, brute, lame, hache, floor, floorRocks, wall, wallCracked, pillar, bannerBlue, bannerRed, torch, barrel, crates, rubble, chest };
 export type ModelName = keyof typeof SOURCES;
 export type Models = Record<ModelName, GLTF>;
 
