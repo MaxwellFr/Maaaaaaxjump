@@ -20,3 +20,7 @@ attaquer, vers un allié pour soigner, vers le sol pour se déplacer.
 - `src/main.ts` : commandes tactiles et interface
 
 Icônes : [game-icons.net](https://game-icons.net) (Lorc, Delapouite et contributeurs), CC BY 3.0, extraites avec `node tools/icons.mjs`. Le crédit est affiché dans le village.
+
+## Mise en ligne
+
+Le jeu est servi par GitHub Pages depuis le dossier `jouer/` de la branche `main` : y copier `dist/index.html` et `web/icone.png`.
