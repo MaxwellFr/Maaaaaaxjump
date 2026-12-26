@@ -132,6 +132,16 @@
   .shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 10px; }
   .shelf h4 { display: flex; align-items: center; gap: 4px; margin: 0; min-height: 22px; }
   .shelf .face { width: 20px; height: 20px; }
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; flex: none; }
+  .card.hero { align-items: center; text-align: center; padding: 8px 10px; gap: 4px; }
+  .card.hero .face { width: 64px; height: 64px; flex: none; }
+  .card.hero h3 { font-size: 15px; }
+  .card.hero p:nth-of-type(1) { flex: 1; }
+  .card.hero button { width: 100%; font-size: 13px; padding: 7px; }
+  .card.hero.on { border-color: #5fe070; }
+  .card.hero.locked { opacity: 0.85; }
+  .card.hero.locked .face { filter: saturate(0.35) brightness(0.75); }
+  #screen button.out { background: #5c5360; }
   .loot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .loot .tile { width: 76px; height: 76px; }
 
